@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Court Stenographer Desk</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d8b572' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='24' height='24' rx='4' fill='%23162235' stroke='none'/%3E%3Cpath d='M12 4v16'/%3E%3Cpath d='M6 8h12'/%3E%3Cpath d='M8.5 20h7'/%3E%3Cpath d='M6 8l-2 5a2.6 2.6 0 0 0 4 0L6 8Z'/%3E%3Cpath d='M18 8l-2 5a2.6 2.6 0 0 0 4 0L18 8Z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="font-large">
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-crest" aria-hidden="true">
+          <svg class="icon icon-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v18"/>
+            <path d="M5 7h14"/>
+            <path d="M8 21h8"/>
+            <path d="M9.5 18.5h5"/>
+            <circle cx="12" cy="7" r="1"/>
+            <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7Z"/>
+            <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7Z"/>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <p class="masthead-eyebrow">CHAMBERS WORKSTATION &middot; INDIAN COURTS</p>
+          <h1>Court Stenographer Desk</h1>
+          <p class="subtitle">Personal Stenographer for the Hon'ble Judge — dictation, orders, proceedings &amp; chambers records</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-font-toggle" class="btn btn-masthead" type="button" title="Switch between Normal and Large text">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 7 4 4 20 4 20 7"/>
+            <line x1="9" y1="20" x2="15" y2="20"/>
+            <line x1="12" y1="4" x2="12" y2="20"/>
+          </svg>
+          <span>Text: <span id="font-size-label">Large</span></span>
+        </button>
+        <button id="btn-ai-status" class="status-pill status-warn" type="button" title="Open Settings to configure Gemini AI">
+          Checking AI...
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="case-bar no-print" aria-label="Active Case Details">
+    <div class="case-bar-inner">
+      <div class="case-select-group">
+        <label for="active-case-select">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
+          </svg>
+          <span>Active Case:</span>
+        </label>
+        <select id="active-case-select">
+          <option value="">-- Free Dictation (No Case Selected) --</option>
+        </select>
+      </div>
+      <div class="case-summary-pills" id="active-case-summary">
+        <span class="pill-muted">Free Dictation — fill Court Header anytime</span>
+      </div>
+      <button id="btn-toggle-case-details" class="btn btn-outline btn-sm" type="button">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 20h9"/>
+          <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+        </svg>
+        <span>Edit Court Header</span>
+      </button>
+    </div>
+
+    <div id="case-header-drawer" class="case-header-drawer hidden">
+      <div class="grid-3">
+        <label class="field">
+          <span>Court Name</span>
+          <input id="meta-court-name" type="text" placeholder="e.g. Principal District and Sessions Judge, Chennai" />
+        </label>
+        <label class="field">
+          <span>Case Number</span>
+          <input id="meta-case-number" type="text" placeholder="e.g. O.S. No. 104 / 2026" />
+        </label>
+        <label class="field">
+          <span>Hearing Date</span>
+          <input id="meta-hearing-date" type="text" placeholder="DD.MM.YYYY" />
+        </label>
+        <label class="field">
+          <span>Petitioner / Plaintiff</span>
+          <input id="meta-petitioner" type="text" placeholder="Name of Petitioner / Plaintiff" />
+        </label>
+        <label class="field">
+          <span>Respondent / Defendant</span>
+          <input id="meta-respondent" type="text" placeholder="Name of Respondent / Defendant" />
+        </label>
+        <label class="field">
+          <span>Hon'ble Judge / Presiding Officer</span>
+          <input id="meta-judge-name" type="text" placeholder="Hon'ble Judge Name" />
+        </label>
+      </div>
+      <label class="checkbox-row">
+        <input id="meta-confidential" type="checkbox" />
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        <span>Mark as Confidential / In-Camera Proceeding (adds confidential header on Word export)</span>
+      </label>
+    </div>
+  </section>
+
+  <nav class="main-tabs-shell no-print" aria-label="Stenographer Desk Navigation">
+    <div class="main-tabs" role="tablist" aria-label="Stenographer Tasks">
+      <button class="tab-btn active" data-tab="orders" role="tab" aria-selected="true" type="button">
+        <span class="tab-num">1</span>
+        <span class="tab-text">1. Judge's Dictation</span>
+      </button>
+      <button class="tab-btn" data-tab="dictate" role="tab" aria-selected="false" type="button">
+        <span class="tab-num">2</span>
+        <span class="tab-text">2. Record of Proceedings</span>
+      </button>
+      <button class="tab-btn" data-tab="transcript" role="tab" aria-selected="false" type="button">
+        <span class="tab-num">3</span>
+        <span class="tab-text">3. Proofread &amp; Format</span>
+      </button>
+      <button class="tab-btn" data-tab="records" role="tab" aria-selected="false" type="button">
+        <span class="tab-num">4</span>
+        <span class="tab-text">4. Case Files &amp; Cause List</span>
+      </button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false" type="button">
+        <span class="tab-num" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </span>
+        <span class="tab-text">5. Settings &amp; Guide</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="toast-banner" class="toast hidden no-print" role="status" aria-live="polite"></div>
+
+  <main class="workspace">
+    <!-- TAB 1: JUDGE'S DICTATION (DEFAULT HOME WORKSPACE) -->
+    <section id="tab-orders" class="tab-panel active">
+      <div class="card hero-dictation-card no-print">
+        <div class="dictation-controls-top">
+          <div class="mic-cluster">
+            <div class="mic-buttons-group">
+              <button id="btn-order-mic" class="btn btn-mic" type="button">
+                <svg class="icon icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                  <line x1="8" y1="22" x2="16" y2="22"/>
+                </svg>
+                <svg class="icon icon-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="6" width="12" height="12" rx="1.5"/>
+                </svg>
+                <span id="order-mic-label" class="btn-label">START MICROPHONE</span>
+              </button>
+
+              <button id="btn-order-mic-pause" class="btn btn-outline btn-mic-pause hidden" type="button">
+                <svg class="icon icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="4" width="4" height="16" rx="1"/>
+                  <rect x="14" y="4" width="4" height="16" rx="1"/>
+                </svg>
+                <svg class="icon icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3"/>
+                </svg>
+                <span id="order-mic-pause-label">Pause</span>
+              </button>
+            </div>
+
+            <div class="mic-status-box">
+              <div class="mic-status-header">
+                <div id="order-mic-status-text" class="mic-status-text">Ready. Click Start Microphone and dictate your Order, Judgment, Notice, or Letter.</div>
+                <span id="order-mic-timer" class="mic-timer" aria-label="Dictation elapsed time">00:00</span>
+              </div>
+              <div class="volume-meter" aria-label="Judge Microphone Volume">
+                <div id="order-volume-fill" class="volume-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-cluster mode-cluster-grid">
+            <div class="field-inline">
+              <label for="dictation-language-select">Dictation Language:</label>
+              <select id="dictation-language-select">
+                <option value="en-IN">English (India)</option>
+                <option value="hi-IN">Hindi (Devanagari)</option>
+                <option value="te-IN">Telugu</option>
+                <option value="auto">Auto-detect (English / Hindi / Telugu)</option>
+              </select>
+            </div>
+
+            <div class="field-inline">
+              <label for="translate-to-select">Optional Translation:</label>
+              <select id="translate-to-select">
+                <option value="">None (Keep spoken language)</option>
+                <option value="English">Add Separate English Translation</option>
+                <option value="Hindi">Add Separate Hindi Translation</option>
+                <option value="Telugu">Add Separate Telugu Translation</option>
+              </select>
+            </div>
+
+            <div class="field-inline">
+              <label for="voice-engine-select">Voice Engine:</label>
+              <select id="voice-engine-select">
+                <option value="gemini">Gemini AI Live (Best Accuracy)</option>
+                <option value="browser">Free Browser Voice (No Key Needed)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="order-interim-preview" class="interim-preview hidden">
+          <span class="interim-tag">Hearing now:</span>
+          <span id="order-interim-text">...</span>
+        </div>
+      </div>
+
+      <div class="two-col-layout">
+        <div class="card drafting-card no-print">
+          <div class="card-header-row">
+            <h2>Step A: Judge's Dictation</h2>
+            <div class="small-actions">
+              <button id="btn-order-sample" class="btn btn-soft btn-sm" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span>Sample Order</span>
+              </button>
+              <button id="btn-order-input-undo" class="btn btn-soft btn-sm" type="button" title="Undo last edit in dictation box">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 7v6h6"/>
+                  <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                </svg>
+                <span>Undo</span>
+              </button>
+              <button id="btn-order-clear" class="btn btn-soft btn-sm" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+                <span>Clear Box</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="doc-type-pills" role="group" aria-label="Document Type">
+            <button class="pill-choice active" data-doc-type="ORDER" type="button">ORDER</button>
+            <button class="pill-choice" data-doc-type="INTERIM ORDER" type="button">INTERIM ORDER</button>
+            <button class="pill-choice" data-doc-type="JUDGMENT" type="button">JUDGMENT</button>
+            <button class="pill-choice" data-doc-type="NOTICE" type="button">NOTICE</button>
+            <button class="pill-choice" data-doc-type="LETTER" type="button">LETTER</button>
+          </div>
+
+          <div class="stamp-bar" aria-label="Quick Daily Order Stamps">
+            <span class="bar-label">Quick Order Stamps:</span>
+            <button class="chip-btn" data-order-stamp="Heard learned counsel on both sides. Matter adjourned by consent to [____: next date]." type="button">Adjourned by consent</button>
+            <button class="chip-btn" data-order-stamp="Issue notice to the Respondent returnable by [____: date]." type="button">Notice ordered returnable</button>
+            <button class="chip-btn" data-order-stamp="Interlocutory Application is allowed subject to costs of Rs. [____: amount]." type="button">I.A. allowed with costs</button>
+            <button class="chip-btn" data-order-stamp="PW-1 examined in chief and Ex. P-1 marked. Cross-examination deferred at request of Learned Counsel for Respondent." type="button">PW-1 chief recorded, deferred for cross</button>
+            <button class="chip-btn" data-order-stamp="Called absent. Issue fresh notice and await service report by [____: date]." type="button">Await service / fresh notice</button>
+          </div>
+
+          <textarea
+            id="order-dictation-input"
+            class="big-textarea drafting-textarea"
+            rows="10"
+            placeholder="Speak or type what you want the court paper to say — for example: 'Heard learned counsel for both sides. IA 2 of 2026 u/o 6 rule 17 CPC is allowed subject to costs of Rs. 500. Post on 18.12.2026 for filing amended plaint.'"
+          ></textarea>
+
+          <div class="action-bar">
+            <button id="btn-draft-order" class="btn btn-primary btn-lg" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v18"/>
+                <path d="M5 7h14"/>
+                <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7Z"/>
+                <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7Z"/>
+              </svg>
+              <span class="btn-label">Prepare Finished Paper</span>
+            </button>
+          </div>
+
+          <div class="upload-subbox">
+            <div class="upload-subbox-head">
+              <h3>Recorded Voice Note / Hearing Audio (Optional)</h3>
+              <p class="helper-text">Upload an MP3, WAV, or M4A audio file to transcribe into the active sheet and review playback.</p>
+            </div>
+            <div class="upload-controls">
+              <input id="audio-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm" />
+              <label class="checkbox-inline">
+                <input id="audio-diarize-check" type="checkbox" checked />
+                <span>Identify different speakers</span>
+              </label>
+              <button id="btn-transcribe-file" class="btn btn-outline btn-sm" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/>
+                  <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/>
+                </svg>
+                <span class="btn-label">Transcribe Recording</span>
+              </button>
+            </div>
+            <div class="audio-playback-strip">
+              <audio id="uploaded-audio-player" controls class="hidden"></audio>
+              <div class="playback-rates" role="group" aria-label="Audio Playback Speed">
+                <span class="bar-label">Playback Speed:</span>
+                <button class="seg-btn" data-playback-rate="0.75" type="button">0.75x</button>
+                <button class="seg-btn active" data-playback-rate="1" type="button">1x</button>
+                <button class="seg-btn" data-playback-rate="1.25" type="button">1.25x</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card official-sheet-card">
+          <div class="card-header-row no-print">
+            <h2>Step B: Finished Court Paper</h2>
+            <div class="status-group">
+              <span id="order-verify-pill" class="verify-pill">0 checks needed</span>
+              <div class="field-inline">
+                <label for="order-status-select">Status:</label>
+                <select id="order-status-select">
+                  <option value="Draft">Draft</option>
+                  <option value="Needs Proofread">Needs Proofread</option>
+                  <option value="Ready for Judge">Ready for Judge</option>
+                  <option value="Signed & Sealed">Signed &amp; Sealed</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="paper-folio">
+            <div class="sheet-ribbon no-print">
+              <span id="order-stats" class="editor-stats">0 words · 0 lines · ~0 pages</span>
+              <div class="small-actions">
+                <button id="btn-order-next-verify" class="btn btn-soft btn-sm" type="button" title="Jump to next [____], [sic], [confirm], or [VERIFY] marker">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                  <span>Jump to Next [____]</span>
+                </button>
+                <button id="btn-order-read-aloud" class="btn btn-soft btn-sm btn-read-aloud" type="button">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  </svg>
+                  <span class="btn-label">Read Aloud Check</span>
+                </button>
+                <button id="btn-order-undo" class="btn btn-soft btn-sm" type="button">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7v6h6"/>
+                    <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                  </svg>
+                  <span>Undo</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              id="order-formatted-output"
+              class="big-textarea official-paper"
+              rows="14"
+              placeholder="Your formal ORDER, INTERIM ORDER, JUDGMENT, NOTICE, or LETTER ready for Sd/- signature will appear here..."
+            ></textarea>
+          </div>
+
+          <div id="order-confirm-panel" class="review-box confirm-box hidden no-print" role="region" aria-label="Items to Confirm">
+            <div class="review-box-header">
+              <h3>Please Confirm (Missing or Unclear Details)</h3>
+            </div>
+            <ul id="order-confirm-list" class="review-list"></ul>
+          </div>
+
+          <div class="action-bar no-print">
+            <button id="btn-save-order" class="btn btn-primary" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+              </svg>
+              <span>Save Document</span>
+            </button>
+            <button id="btn-order-docx" class="btn btn-secondary" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Word (.docx)</span>
+            </button>
+            <button id="btn-order-txt" class="btn btn-outline" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+              </svg>
+              <span>Plain Text (.txt)</span>
+            </button>
+            <button class="btn btn-outline btn-print-page" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              <span>Print / Save PDF</span>
+            </button>
+            <button id="btn-copy-order" class="btn btn-outline" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RECORD OF PROCEEDINGS (VERBATIM COURTROOM HEARINGS & TESTIMONY) -->
+    <section id="tab-dictate" class="tab-panel">
+      <div class="card hero-dictation-card no-print">
+        <div class="dictation-controls-top">
+          <div class="mic-cluster">
+            <div class="mic-buttons-group">
+              <button id="btn-mic-toggle" class="btn btn-mic" type="button">
+                <svg class="icon icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                  <line x1="8" y1="22" x2="16" y2="22"/>
+                </svg>
+                <svg class="icon icon-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="6" width="12" height="12" rx="1.5"/>
+                </svg>
+                <span id="mic-btn-label">START MICROPHONE</span>
+              </button>
+
+              <button id="btn-mic-pause" class="btn btn-outline btn-mic-pause hidden" type="button">
+                <svg class="icon icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="4" width="4" height="16" rx="1"/>
+                  <rect x="14" y="4" width="4" height="16" rx="1"/>
+                </svg>
+                <svg class="icon icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="6 3 20 12 6 21 6 3"/>
+                </svg>
+                <span id="mic-pause-label">Pause</span>
+              </button>
+            </div>
+
+            <div class="mic-status-box">
+              <div class="mic-status-header">
+                <div id="mic-status-text" class="mic-status-text">Ready. Click Start Microphone to record courtroom proceedings verbatim.</div>
+                <span id="mic-timer" class="mic-timer" aria-label="Recording elapsed time">00:00</span>
+              </div>
+              <div class="volume-meter" aria-label="Proceedings Microphone Volume">
+                <div id="volume-fill" class="volume-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mode-cluster">
+            <div class="field-inline">
+              <span>Recording Style:</span>
+              <div class="segmented" role="group" aria-label="Dictation Mode">
+                <button class="seg-btn active" data-capture-mode="VERBATIM" type="button">
+                  Word-for-Word (Proceedings)
+                </button>
+                <button class="seg-btn" data-capture-mode="SMART" type="button">
+                  Clean Dictation
+                </button>
+              </div>
+            </div>
+
+            <label class="checkbox-inline timestamp-toggle">
+              <input id="proceedings-timestamp-check" type="checkbox" />
+              <span>Add time stamp to speaker lines</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="interim-preview" class="interim-preview hidden">
+          <span class="interim-tag">Hearing now:</span>
+          <span id="interim-text">...</span>
+        </div>
+
+        <div class="speaker-bar speaker-bar-stacked" aria-label="Quick Speaker and Court Notations">
+          <div class="speaker-row">
+            <span class="bar-label">Speakers:</span>
+            <button class="chip-btn" data-insert="\nJUDGE: " type="button">JUDGE:</button>
+            <button class="chip-btn" data-insert="\nCOUNSEL FOR PETITIONER: " type="button">COUNSEL FOR PETITIONER:</button>
+            <button class="chip-btn" data-insert="\nCOUNSEL FOR RESPONDENT: " type="button">COUNSEL FOR RESPONDENT:</button>
+            <button class="chip-btn" data-insert="\nWITNESS: " type="button">WITNESS:</button>
+            <button class="chip-btn" data-insert="\nPUBLIC PROSECUTOR: " type="button">PUBLIC PROSECUTOR:</button>
+            <button class="chip-btn" data-insert="\nCOURT MASTER: " type="button">COURT MASTER:</button>
+            <button class="chip-btn" data-insert="\nQ: " type="button">Q:</button>
+            <button class="chip-btn" data-insert="\nA: " type="button">A:</button>
+          </div>
+          <div class="speaker-row">
+            <span class="bar-label">Notations:</span>
+            <button class="chip-btn chip-warn" data-insert=" [inaudible] " type="button">[inaudible]</button>
+            <button class="chip-btn chip-warn" data-insert=" [unclear: word?] " type="button">[unclear: word?]</button>
+            <button class="chip-btn chip-warn" data-insert=" [crosstalk] " type="button">[crosstalk]</button>
+            <button class="chip-btn" data-insert=" [pause] " type="button">[pause]</button>
+            <button class="chip-btn chip-info" data-insert="\n[witness sworn in]\n" type="button">[witness sworn in]</button>
+            <button class="chip-btn chip-info" data-insert=" [exhibit marked: Ex. P-1] " type="button">[exhibit marked: Ex. P-1]</button>
+            <button class="chip-btn chip-info" data-insert=" [document handed up] " type="button">[document handed up]</button>
+            <button class="chip-btn chip-warn" data-insert=" [sic] " type="button">[sic]</button>
+            <button class="chip-btn chip-warn" data-insert=" [confirm] " type="button">[confirm]</button>
+            <button id="btn-end-record" class="chip-btn chip-seal" type="button">-- End of record --</button>
+            <button id="btn-log-exhibit" class="chip-btn chip-exhibit" type="button" title="Log a marked exhibit to the active case record">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16Z"/>
+              </svg>
+              <span>Log Exhibit to Case</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card official-sheet-card editor-card">
+        <div class="card-header-row no-print">
+          <h2>Verbatim Proceedings &amp; Witness Testimony</h2>
+          <span class="sheet-caption">Foolscap Courtroom Record</span>
+        </div>
+
+        <div class="paper-folio">
+          <div class="sheet-ribbon no-print">
+            <span id="dictation-stats" class="editor-stats">0 words · 0 lines · ~0 pages</span>
+            <div class="small-actions">
+              <button id="btn-dictate-expand" class="btn btn-soft btn-sm" type="button" title="Expand legal abbreviations and custom shorthand">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <path d="m9 15 2 2 4-4"/>
+                </svg>
+                <span>Expand Shorthand Now</span>
+              </button>
+              <button id="btn-dictate-undo" class="btn btn-soft btn-sm" type="button" title="Undo the last text edit or replacement">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 7v6h6"/>
+                  <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                </svg>
+                <span>Undo</span>
+              </button>
+              <button id="btn-dictate-find-toggle" class="btn btn-soft btn-sm" type="button" title="Find and replace names, dates, or words">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <span>Find &amp; Replace</span>
+              </button>
+              <button id="btn-dictate-read-aloud" class="btn btn-soft btn-sm btn-read-aloud" type="button" title="Listen to the record read aloud for checking">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <span class="btn-label">Read Aloud Check</span>
+              </button>
+              <button id="btn-dictate-sample" class="btn btn-soft btn-sm" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span>Try Sample Notes</span>
+              </button>
+              <button id="btn-dictate-clear" class="btn btn-soft btn-sm" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+                <span>Clear Box</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="find-replace-bar" class="find-replace-bar hidden no-print" role="region" aria-label="Find and Replace">
+            <div class="find-replace-fields">
+              <input id="find-input" type="text" placeholder="Find word or phrase..." aria-label="Find text" />
+              <input id="replace-input" type="text" placeholder="Replace with..." aria-label="Replace with text" />
+            </div>
+            <div class="find-replace-actions">
+              <button id="btn-find-next" class="btn btn-outline btn-sm" type="button">Find Next</button>
+              <button id="btn-replace-all" class="btn btn-outline btn-sm" type="button">Replace All</button>
+              <button id="btn-find-close" class="btn btn-soft btn-sm" type="button">Close</button>
+            </div>
+          </div>
+
+          <textarea
+            id="dictation-textarea"
+            class="big-textarea dictation-sheet"
+            rows="13"
+            placeholder="Verbatim spoken courtroom proceedings will appear here. Use the speaker buttons above to mark JUDGE:, COUNSEL FOR PETITIONER:, WITNESS:, Q:, and A:."
+          ></textarea>
+        </div>
+
+        <div class="action-bar no-print">
+          <button id="btn-send-to-transcript" class="btn btn-primary" type="button">
+            <span>Send to Proofread &amp; Format</span>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"/>
+              <polyline points="12 5 19 12 12 19"/>
+            </svg>
+          </button>
+          <button id="btn-send-to-orders" class="btn btn-outline" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v18"/>
+              <path d="M5 7h14"/>
+              <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7Z"/>
+              <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7Z"/>
+            </svg>
+            <span>Send to Judge's Dictation</span>
+          </button>
+          <button id="btn-dictate-save" class="btn btn-outline" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            <span>Save Draft</span>
+          </button>
+          <button id="btn-dictate-docx" class="btn btn-secondary" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Word (.docx)</span>
+          </button>
+          <button id="btn-dictate-txt" class="btn btn-outline" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <line x1="16" y1="13" x2="8" y2="13"/>
+              <line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <span>Plain Text (.txt)</span>
+          </button>
+          <button class="btn btn-outline btn-print-page" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"/>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+              <rect x="6" y="14" width="12" height="8"/>
+            </svg>
+            <span>Print / Save PDF</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PROOFREAD & FORMAT -->
+    <section id="tab-transcript" class="tab-panel">
+      <div class="two-col-layout">
+        <div class="card drafting-card no-print">
+          <div class="card-header-row">
+            <h2>Step A: Raw Notes or Draft</h2>
+            <button id="btn-pull-from-live" class="btn btn-soft btn-sm" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 14 4 9 9 4"/>
+                <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+              </svg>
+              <span>Copy from Proceedings</span>
+            </button>
+          </div>
+          <p class="helper-text">
+            Paste rough notes, shorthand (like <code>u/s</code>, <code>r/w</code>, <code>Ld. Counsel</code>, <code>adj.</code>), or an existing order/transcript to proofread and format cleanly.
+          </p>
+
+          <label class="field">
+            <span>Proofread / Format Mode</span>
+            <select id="transcript-style-select">
+              <option value="proofread">Proofread &amp; Check Only (Keep Meaning Intact)</option>
+              <option value="proceedings">Official Record of Proceedings (-- End of record --)</option>
+              <option value="deposition">Witness Deposition (R.O. &amp; A.C.)</option>
+            </select>
+          </label>
+
+          <textarea
+            id="transcript-raw-input"
+            class="big-textarea drafting-textarea"
+            rows="13"
+            placeholder="Paste or type rough notes, shorthand, or an existing draft here..."
+          ></textarea>
+
+          <div class="action-bar">
+            <button id="btn-format-transcript" class="btn btn-primary btn-lg" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <path d="m9 15 2 2 4-4"/>
+              </svg>
+              <span class="btn-label">Proofread &amp; Format</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card official-sheet-card">
+          <div class="card-header-row no-print">
+            <h2>Step B: Clean Proofread Record</h2>
+            <div class="status-group">
+              <span id="transcript-verify-pill" class="verify-pill">0 checks needed</span>
+              <span id="transcript-engine-badge" class="badge-muted">Ready</span>
+            </div>
+          </div>
+
+          <p class="helper-text no-print">
+            Review any <code>[____]</code>, <code>[sic]</code>, <code>[confirm]</code>, or <code>[VERIFY]</code> marks before saving or exporting.
+          </p>
+
+          <div class="paper-folio">
+            <div class="sheet-ribbon no-print">
+              <span id="transcript-stats" class="editor-stats">0 words · 0 lines · ~0 pages</span>
+              <div class="small-actions">
+                <button id="btn-transcript-next-verify" class="btn btn-soft btn-sm" type="button" title="Jump to next [____], [sic], [confirm], or [VERIFY] marker">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                  </svg>
+                  <span>Jump to Next [VERIFY]</span>
+                </button>
+                <button id="btn-transcript-read-aloud" class="btn btn-soft btn-sm btn-read-aloud" type="button">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                  </svg>
+                  <span class="btn-label">Read Aloud Check</span>
+                </button>
+                <button id="btn-transcript-undo" class="btn btn-soft btn-sm" type="button">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7v6h6"/>
+                    <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+                  </svg>
+                  <span>Undo</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              id="transcript-formatted-output"
+              class="big-textarea official-paper"
+              rows="14"
+              placeholder="Your proofread court record or formatted transcript will appear here..."
+            ></textarea>
+          </div>
+
+          <div id="transcript-review-panel" class="review-box hidden no-print" role="region" aria-label="Changes Made and Needs Your Decision">
+            <div class="review-cols">
+              <div>
+                <h3>Changes Made</h3>
+                <ul id="transcript-changes-list" class="review-list"></ul>
+              </div>
+              <div>
+                <h3>Needs Your Decision</h3>
+                <ul id="transcript-decisions-list" class="review-list"></ul>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar no-print">
+            <button id="btn-save-transcript" class="btn btn-primary" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+              </svg>
+              <span>Save to Case Files</span>
+            </button>
+            <button id="btn-transcript-docx" class="btn btn-secondary" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span>Word (.docx)</span>
+            </button>
+            <button id="btn-transcript-txt" class="btn btn-outline" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="16" y1="13" x2="8" y2="13"/>
+                <line x1="16" y1="17" x2="8" y2="17"/>
+              </svg>
+              <span>Plain Text (.txt)</span>
+            </button>
+            <button class="btn btn-outline btn-print-page" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              <span>Print / Save PDF</span>
+            </button>
+            <button id="btn-copy-transcript" class="btn btn-outline" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CASE FILES & CAUSE LIST -->
+    <section id="tab-records" class="tab-panel">
+      <div class="two-col-layout">
+        <div class="card">
+          <div class="card-header-row">
+            <h2>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+              <span>Daily Cause List &amp; Cases</span>
+            </h2>
+            <button id="btn-new-case" class="btn btn-primary btn-sm" type="button">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"/>
+                <line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Add New Case</span>
+            </button>
+          </div>
+          <p class="helper-text">All case files stay private on this computer. Click <strong>Start Dictation</strong> on any case to load its court header automatically.</p>
+
+          <div class="filter-toolbar">
+            <div class="search-wrap">
+              <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="case-search-input" class="search-input" type="search" placeholder="Search case number, party, or stage..." aria-label="Search cases" />
+            </div>
+            <div class="filter-pills" role="group" aria-label="Filter cases">
+              <button class="filter-btn active" data-case-filter="all" type="button">All</button>
+              <button class="filter-btn" data-case-filter="today" type="button">Today</button>
+              <button class="filter-btn" data-case-filter="confidential" type="button">Confidential</button>
+            </div>
+          </div>
+
+          <div id="cases-list" class="list-stack"></div>
+
+          <form id="case-form" class="sub-card hidden">
+            <h3 id="case-form-title">Add / Edit Case</h3>
+            <input id="case-edit-id" type="hidden" />
+            <div class="grid-2">
+              <label class="field">
+                <span>Case Number *</span>
+                <input id="case-number" type="text" required placeholder="e.g. O.S. No. 104 / 2026" />
+              </label>
+              <div class="grid-2 grid-compact">
+                <label class="field">
+                  <span>Next Hearing Date</span>
+                  <input id="case-date" type="date" />
+                </label>
+                <label class="field">
+                  <span>Hearing Time</span>
+                  <input id="case-time" type="text" placeholder="e.g. 10:30 AM" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Petitioner / Plaintiff *</span>
+                <input id="case-petitioner" type="text" required placeholder="Petitioner Name" />
+              </label>
+              <label class="field">
+                <span>Respondent / Defendant *</span>
+                <input id="case-respondent" type="text" required placeholder="Respondent Name" />
+              </label>
+              <label class="field">
+                <span>Court Name</span>
+                <input id="case-court" type="text" placeholder="Court Name" />
+              </label>
+              <label class="field">
+                <span>Hon'ble Judge / Presiding Officer</span>
+                <input id="case-judge" type="text" placeholder="Judge Name" />
+              </label>
+            </div>
+            <label class="field">
+              <span>Stage / Purpose (e.g. For Arguments, PW-1 Cross-Examination)</span>
+              <input id="case-stage" type="text" placeholder="Current Stage" />
+            </label>
+            <label class="field">
+              <span>Exhibits Marked (one per line, e.g. Ex. P-1: Sale Deed)</span>
+              <textarea id="case-exhibits" rows="2" placeholder="Ex. P-1: ..."></textarea>
+            </label>
+            <label class="field">
+              <span>Case File Index (one per line: Date | Document Description | Page Nos.)</span>
+              <textarea id="case-file-index" rows="3" placeholder="2026-12-01 | Plaint &amp; Schedule | pp. 1-14&#10;2026-12-05 | Written Statement | pp. 15-24"></textarea>
+            </label>
+            <label class="field">
+              <span>Dated Chambers Notes &amp; Reminders (one per line: Date | Note)</span>
+              <textarea id="case-chambers-notes" rows="2" placeholder="2026-12-06 | Check limitation point under Section 5 before final order"></textarea>
+            </label>
+            <label class="field">
+              <span>General Chambers Remarks</span>
+              <textarea id="case-notes" rows="2" placeholder="Private chambers reminder..."></textarea>
+            </label>
+            <label class="checkbox-row">
+              <input id="case-confidential" type="checkbox" />
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              <span>Confidential / In-Camera Case</span>
+            </label>
+            <div class="action-bar">
+              <button class="btn btn-primary" type="submit">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>
+                  <polyline points="17 21 17 13 7 13 7 21"/>
+                  <polyline points="7 3 7 8 15 8"/>
+                </svg>
+                <span>Save Case</span>
+              </button>
+              <button id="btn-cancel-case" class="btn btn-outline" type="button">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h2>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
+              </svg>
+              <span>Saved Transcripts &amp; Orders</span>
+            </h2>
+            <span id="docs-count-badge" class="badge-muted">0 saved</span>
+          </div>
+          <p class="helper-text">Open any saved order, judgment, notice, or transcript to edit, print, or download as Word (.docx) or Plain Text (.txt).</p>
+
+          <div class="filter-toolbar">
+            <div class="search-wrap">
+              <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="doc-search-input" class="search-input" type="search" placeholder="Search document title, type, or case no..." aria-label="Search saved documents" />
+            </div>
+            <div class="filter-pills" role="group" aria-label="Filter documents by status">
+              <button class="filter-btn active" data-doc-filter="all" type="button">All</button>
+              <button class="filter-btn" data-doc-filter="Needs Proofread" type="button">Needs Proofread</button>
+              <button class="filter-btn" data-doc-filter="Ready for Judge" type="button">Ready for Judge</button>
+              <button class="filter-btn" data-doc-filter="Signed & Sealed" type="button">Signed &amp; Sealed</button>
+            </div>
+          </div>
+
+          <div id="documents-list" class="list-stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SETTINGS & GUIDE -->
+    <section id="tab-settings" class="tab-panel">
+      <div id="privacy-notice-box" class="privacy-banner" role="note" aria-label="Confidentiality and Audio Privacy Notice">
+        <div class="privacy-banner-body">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <div>
+            <strong>Confidentiality &amp; Audio Privacy Notice:</strong> All case files, orders, and records are saved locally on this computer. When Gemini AI Live or AI Proofreading is active, audio or text is processed using your personal Google Gemini API key. For sensitive in-camera matters, verify your court's AI privacy rules or switch Voice Engine to <strong>Free Browser Voice</strong> / offline mode.
+          </div>
+        </div>
+        <button id="btn-dismiss-privacy-notice" class="btn btn-soft btn-sm" type="button">Dismiss</button>
+      </div>
+
+      <div class="two-col-layout">
+        <div class="col-stack">
+          <div class="card">
+            <div class="card-header-row">
+              <h2>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="7.5" cy="15.5" r="5.5"/>
+                  <path d="m21 2-9.6 9.6"/>
+                  <path d="m15.5 7.5 3 3L22 7l-3-3"/>
+                </svg>
+                <span>Gemini AI Setup (One-Time)</span>
+              </h2>
+            </div>
+            <p class="helper-text">
+              Paste your Gemini API key once below so live English, Hindi, and Telugu microphone dictation, legal proofreading, and order drafting work at full accuracy. Your key stays on this computer only.
+            </p>
+
+            <div class="setup-steps">
+              <div><strong>How to get a key:</strong></div>
+              <ol>
+                <li>Click <strong>Open Google AI Studio</strong> below and sign in with Google.</li>
+                <li>Click <strong>Create API Key</strong> and copy it.</li>
+                <li>Paste it in the box below and press <strong>Save &amp; Test Key</strong>.</li>
+              </ol>
+              <a class="btn btn-soft btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                  <polyline points="15 3 21 3 21 9"/>
+                  <line x1="10" y1="14" x2="21" y2="3"/>
+                </svg>
+                <span>Open Google AI Studio</span>
+              </a>
+            </div>
+
+            <label class="field">
+              <span>Gemini API Key</span>
+              <input id="set-api-key" type="password" autocomplete="off" placeholder="Paste Gemini API key here (starts with AIza...)" />
+            </label>
+            <div id="key-test-feedback" class="feedback-box hidden"></div>
+
+            <div class="action-bar">
+              <button id="btn-save-test-key" class="btn btn-primary" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span>Save &amp; Test Key</span>
+              </button>
+              <button id="btn-clear-key" class="btn btn-outline" type="button">Remove Key</button>
+            </div>
+
+            <hr class="divider" />
+
+            <h3>Default Court &amp; Bench Details (Pre-fills your papers)</h3>
+            <div class="grid-2">
+              <label class="field field-full">
+                <span>Default Court Name</span>
+                <input id="set-court-name" type="text" placeholder="e.g. Principal District and Sessions Judge, Chennai" />
+              </label>
+              <label class="field">
+                <span>Court Level</span>
+                <select id="set-court-level">
+                  <option value="District & Sessions Court">District &amp; Sessions Court</option>
+                  <option value="High Court">High Court</option>
+                  <option value="Supreme Court of India">Supreme Court of India</option>
+                  <option value="Tribunal">Tribunal</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Default Dictation Language</span>
+                <select id="set-default-language">
+                  <option value="en-IN">English (India)</option>
+                  <option value="hi-IN">Hindi (Devanagari)</option>
+                  <option value="te-IN">Telugu</option>
+                  <option value="auto">Auto-detect (English / Hindi / Telugu)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Hon'ble Judge's Name (for Sd/- block)</span>
+                <input id="set-judge-name" type="text" placeholder="e.g. Smt. K. Lakshmi" />
+              </label>
+              <label class="field">
+                <span>Judge's Designation (for Sd/- block)</span>
+                <input id="set-judge-designation" type="text" placeholder="e.g. Presiding Officer / District &amp; Sessions Judge" />
+              </label>
+              <label class="field field-full">
+                <span>Stenographer Name (Optional)</span>
+                <input id="set-steno-name" type="text" placeholder="Your name (optional)" />
+              </label>
+            </div>
+
+            <div class="action-bar">
+              <button id="btn-save-court-defaults" class="btn btn-secondary" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/>
+                  <polyline points="17 21 17 13 7 13 7 21"/>
+                  <polyline points="7 3 7 8 15 8"/>
+                </svg>
+                <span>Save Court Defaults</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-stack">
+          <div class="card">
+            <div class="card-header-row">
+              <h2>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/>
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/>
+                </svg>
+                <span>Personal Shorthand Dictionary</span>
+              </h2>
+            </div>
+            <p class="helper-text">
+              Add your own shorthand abbreviations (for example, <code>p/c</code> for <code>perused the case file</code> or <code>h/o</code> for <code>heard on</code>). They expand automatically when formatting or clicking <strong>Expand Shorthand Now</strong>.
+            </p>
+
+            <div class="shorthand-form-row">
+              <label class="field">
+                <span>Short Form</span>
+                <input id="shorthand-short-input" type="text" placeholder="e.g. p/c or c/c" />
+              </label>
+              <label class="field">
+                <span>Full Legal Phrase</span>
+                <input id="shorthand-full-input" type="text" placeholder="e.g. perused the case file" />
+              </label>
+              <div class="shorthand-add-wrap">
+                <button id="btn-add-shorthand" class="btn btn-primary" type="button">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  <span>Add Abbreviation</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="shorthand-list" class="list-stack shorthand-list"></div>
+          </div>
+
+          <div class="card help-guide-card">
+            <div class="card-header-row">
+              <h2>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span>Simple Daily Guide</span>
+              </h2>
+            </div>
+            <div class="guide-step">
+              <span class="guide-badge">Step 1</span>
+              <div>
+                <strong>Dictate Orders, Judgments, Notices &amp; Letters (Tab 1)</strong>
+                <p>Select your case from the top bar, choose <em>ORDER</em>, <em>INTERIM ORDER</em>, <em>JUDGMENT</em>, <em>NOTICE</em>, or <em>LETTER</em>, and speak into <strong>START MICROPHONE</strong> (in English, Hindi, or Telugu). Click <strong>Prepare Finished Paper</strong> to generate the formal court sheet with <code>Sd/-</code> and check any <code>[____]</code> items in <strong>Please Confirm</strong>.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-badge">Step 2</span>
+              <div>
+                <strong>Record Verbatim Courtroom Proceedings (Tab 2)</strong>
+                <p>For live hearings and witness testimony, switch to Tab 2. Tap speaker labels (<code>JUDGE:</code>, <code>COUNSEL FOR PETITIONER:</code>, <code>WITNESS:</code>, <code>Q:</code>, <code>A:</code>), mark <code>[inaudible]</code> or <code>-- End of record --</code>, and click <strong>Log Exhibit to Case</strong> whenever documents are marked.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-badge">Step 3</span>
+              <div>
+                <strong>Proofread &amp; Format Rough Notes (Tab 3)</strong>
+                <p>Paste rough shorthand or proceedings into Tab 3 to fix grammar and punctuation without inventing facts or converting BNS/IPC codes, and review <strong>Changes Made &amp; Needs Your Decision</strong>.</p>
+              </div>
+            </div>
+            <div class="guide-step">
+              <span class="guide-badge">Step 4</span>
+              <div>
+                <strong>Cause List, Case Index &amp; Chambers Notes (Tab 4)</strong>
+                <p>Keep daily cause-list times, file indexes, exhibits, and dated chambers notes organized privately on this computer. Press <strong>Ctrl+S</strong> anytime to save, or export as <strong>Word (.docx)</strong>, <strong>Plain Text (.txt)</strong>, or <strong>Print / Save PDF</strong>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

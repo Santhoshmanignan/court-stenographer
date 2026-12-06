@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Court Stenographer Desk — First-Time User &amp; Judge's Guide</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d8b572' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='24' height='24' rx='4' fill='%23162235' stroke='none'/%3E%3Cpath d='M12 4v16'/%3E%3Cpath d='M6 8h12'/%3E%3Cpath d='M8.5 20h7'/%3E%3Cpath d='M6 8l-2 5a2.6 2.6 0 0 0 4 0L6 8Z'/%3E%3Cpath d='M18 8l-2 5a2.6 2.6 0 0 0 4 0L18 8Z'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f5f1e8;
+      --paper: #fffefb;
+      --soft: #f8f4eb;
+      --bar: #ebe4d5;
+      --ink: #162235;
+      --muted: #4f5b6e;
+      --navy: #162235;
+      --navy-dark: #0e1726;
+      --oxblood: #7a202b;
+      --oxblood-bg: #f9ecee;
+      --brass: #a27d3b;
+      --brass-light: #d8b572;
+      --brass-bg: #f7f1e3;
+      --forest: #1e563f;
+      --forest-bg: #e7f2ec;
+      --border: #d5cbb8;
+      --border-strong: #bfb29a;
+      --margin-rule: #b97a7a;
+      --serif: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+      --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+
+    h1, h2, h3 {
+      font-family: var(--serif);
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    code {
+      background: #ede6d7;
+      border: 1px solid #ded5c3;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 0.88em;
+      color: var(--navy);
+    }
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    /* Top Chambers Presentation Bar */
+    .deck-topbar {
+      background: var(--navy);
+      color: var(--paper);
+      border-bottom: 2px solid var(--brass);
+      padding: 10px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .deck-topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .deck-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .crest {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(216, 181, 114, 0.7);
+      outline: 1px solid rgba(216, 181, 114, 0.25);
+      outline-offset: -3px;
+      border-radius: 4px;
+      color: var(--brass-light);
+      background: rgba(255, 253, 248, 0.06);
+    }
+
+    .eyebrow {
+      margin: 0;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--brass-light);
+    }
+
+    .deck-brand-title {
+      margin: 1px 0 0;
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--paper);
+    }
+
+    .deck-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .slide-counter {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #dce3ed;
+      padding: 6px 12px;
+      border: 1px solid rgba(213, 203, 184, 0.3);
+      border-radius: 4px;
+      background: rgba(255, 253, 248, 0.06);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      font-family: var(--sans);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-brass {
+      background: var(--brass);
+      color: var(--paper);
+      border-color: #8b692d;
+    }
+
+    .btn-brass:hover:not(:disabled) {
+      background: #8c6b31;
+    }
+
+    .btn-nav {
+      background: var(--paper);
+      color: var(--navy);
+      border-color: var(--border-strong);
+      padding: 10px 20px;
+      font-size: 0.98rem;
+    }
+
+    .btn-nav:hover:not(:disabled) {
+      background: var(--soft);
+      border-color: var(--navy);
+    }
+
+    .btn-nav-primary {
+      background: var(--navy);
+      color: var(--paper);
+      border-color: var(--navy);
+      padding: 10px 22px;
+      font-size: 0.98rem;
+    }
+
+    .btn-nav-primary:hover:not(:disabled) {
+      background: var(--navy-dark);
+    }
+
+    /* Slide Index Strip */
+    .slide-index-bar {
+      background: var(--bar);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 8px 24px;
+    }
+
+    .slide-index-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .dot-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--soft);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .dot-btn:hover {
+      background: var(--paper);
+      border-color: var(--navy);
+    }
+
+    .dot-btn.active {
+      background: var(--navy);
+      color: var(--paper);
+      border-color: var(--navy);
+      box-shadow: inset 0 -2px 0 var(--brass);
+    }
+
+    /* Slide Stage */
+    .stage {
+      max-width: 1320px;
+      margin: 22px auto 16px;
+      padding: 0 24px;
+    }
+
+    .slide {
+      display: none;
+      background: var(--paper);
+      border: 1px solid var(--border-strong);
+      border-left: 4px double var(--margin-rule);
+      border-radius: 6px;
+      padding: 28px 32px 26px 36px;
+      box-shadow:
+        0 2px 10px rgba(22, 34, 53, 0.08),
+        0 7px 0 -3px #f6f1e4,
+        0 7px 0 -2px #d5cbb8;
+      min-height: 600px;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .slide.active {
+      display: flex;
+    }
+
+    .slide-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      border-bottom: 2px solid var(--brass);
+    }
+
+    .slide-kicker {
+      margin: 0 0 3px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--oxblood);
+    }
+
+    .slide-head h2 {
+      margin: 0;
+      font-size: 1.7rem;
+      line-height: 1.2;
+    }
+
+    .slide-badge {
+      padding: 5px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--brass-bg);
+      color: #5c4316;
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: 0.95fr 1.25fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .points-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .lead-copy {
+      margin: 0 0 4px;
+      font-size: 1.04rem;
+      color: var(--ink);
+    }
+
+    .step-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .step-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 10px 12px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--navy);
+      border-radius: 4px;
+      font-size: 0.95rem;
+    }
+
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      background: var(--navy);
+      color: var(--paper);
+      font-size: 0.82rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .callout-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 13px;
+      background: var(--oxblood-bg);
+      border: 1px solid #dfc0c4;
+      border-left: 3px solid var(--oxblood);
+      border-radius: 4px;
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+
+    .callout-note .icon {
+      color: var(--oxblood);
+      margin-top: 2px;
+    }
+
+    .callout-forest {
+      background: var(--forest-bg);
+      border-color: #b7d6c6;
+      border-left-color: var(--forest);
+    }
+
+    .callout-forest .icon {
+      color: var(--forest);
+    }
+
+    .shot-frame {
+      background: #ebe4d5;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 8px;
+      box-shadow: 0 2px 8px rgba(22, 34, 53, 0.1);
+    }
+
+    .shot-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 440px;
+      object-fit: contain;
+      border: 1px solid #cfc4ae;
+      border-radius: 3px;
+      background: var(--paper);
+    }
+
+    .shot-caption {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+      font-weight: 600;
+    }
+
+    /* Slide 1 Overview Grid */
+    .hero-banner {
+      padding: 18px 22px;
+      background: linear-gradient(180deg, #faf6ec, #f3ecdc);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--brass);
+      border-radius: 5px;
+      margin-bottom: 18px;
+    }
+
+    .hero-banner h3 {
+      margin: 0 0 6px;
+      font-size: 1.3rem;
+    }
+
+    .hero-banner p {
+      margin: 0;
+      font-size: 1.02rem;
+      color: var(--ink);
+    }
+
+    .cards-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .cards-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .info-card {
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--navy);
+      border-radius: 5px;
+      padding: 16px 18px;
+    }
+
+    .info-card.oxblood {
+      border-top-color: var(--oxblood);
+    }
+
+    .info-card.brass {
+      border-top-color: var(--brass);
+    }
+
+    .info-card.forest {
+      border-top-color: var(--forest);
+    }
+
+    .info-card-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 8px;
+      font-family: var(--serif);
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .info-card p {
+      margin: 0;
+      font-size: 0.93rem;
+      color: var(--muted);
+    }
+
+    .pill-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .feature-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      background: var(--paper);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--navy);
+    }
+
+    /* Slide 9 Cheat Sheet Table */
+    .cheat-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 0.93rem;
+    }
+
+    .cheat-table th,
+    .cheat-table td {
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .cheat-table th {
+      background: var(--navy);
+      color: var(--paper);
+      font-family: var(--serif);
+      font-weight: 700;
+    }
+
+    .cheat-table tr:nth-child(even) td {
+      background: var(--soft);
+    }
+
+    .slide-foot {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px solid #e4dccb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Bottom Navigation Controls */
+    .deck-bottom-nav {
+      max-width: 1320px;
+      margin: 0 auto 28px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .kbd-hint {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 980px) {
+      .split-layout,
+      .cards-3,
+      .cards-2 {
+        grid-template-columns: 1fr;
+      }
+      .slide {
+        padding: 20px;
+        min-height: auto;
+      }
+    }
+
+    /* Print / Save as PDF: 1 crisp slide per landscape page */
+    @page {
+      size: landscape;
+      margin: 10mm;
+    }
+
+    @media print {
+      body {
+        background: #fff;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .stage {
+        max-width: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      .slide {
+        display: flex !important;
+        box-shadow: none;
+        border: 1px solid #cfc4ae;
+        border-left: 4px double var(--margin-rule);
+        min-height: 175mm;
+        page-break-after: always;
+        break-after: page;
+        margin: 0 0 8mm 0;
+      }
+      .slide:last-child {
+        page-break-after: auto;
+        break-after: auto;
+        margin-bottom: 0;
+      }
+      .shot-frame img {
+        max-height: 112mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="deck-topbar no-print">
+    <div class="deck-topbar-inner">
+      <div class="deck-brand">
+        <div class="crest" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3v18"/>
+            <path d="M5 7h14"/>
+            <path d="M8 21h8"/>
+            <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7Z"/>
+            <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7Z"/>
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">CHAMBERS TRAINING GUIDE &middot; INDIAN COURTS</p>
+          <div class="deck-brand-title">Court Stenographer Desk — Step-by-Step Guide</div>
+        </div>
+      </div>
+
+      <div class="deck-actions">
+        <span id="slide-counter" class="slide-counter">Slide 1 of 9</span>
+        <button id="btn-print-deck" class="btn btn-brass" type="button">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"/>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+            <rect x="6" y="14" width="12" height="8"/>
+          </svg>
+          <span>Print / Save as PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="slide-index-bar no-print" aria-label="Slide Index">
+    <div id="slide-dots" class="slide-index-inner">
+      <button class="dot-btn active" data-slide="0" type="button">1. Welcome</button>
+      <button class="dot-btn" data-slide="1" type="button">2. One-Time Setup</button>
+      <button class="dot-btn" data-slide="2" type="button">3. Dictate &amp; Languages</button>
+      <button class="dot-btn" data-slide="3" type="button">4. Finished Paper</button>
+      <button class="dot-btn" data-slide="4" type="button">5. Proceedings</button>
+      <button class="dot-btn" data-slide="5" type="button">6. Proofread &amp; Format</button>
+      <button class="dot-btn" data-slide="6" type="button">7. Case Files</button>
+      <button class="dot-btn" data-slide="7" type="button">8. Built-in Helpers</button>
+      <button class="dot-btn" data-slide="8" type="button">9. Daily Cheat Sheet</button>
+    </div>
+  </nav>
+
+  <main class="stage">
+    <!-- SLIDE 1 -->
+    <section class="slide active" data-index="0">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 1 &middot; Overview</p>
+            <h2>Welcome to Your Court Stenographer Desk</h2>
+          </div>
+          <span class="slide-badge">3 Simple Steps Every Day</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="hero-banner">
+            <h3>Built Specifically for an Hon'ble Judge &amp; Chambers Stenographer in India</h3>
+            <p>
+              Speak naturally in English, Hindi, or Telugu — or paste rough shorthand notes. The Desk prepares clean, dignified <strong>Orders, Interim Orders, Judgments, Notices, Chambers Letters,</strong> and <strong>Verbatim Court Records</strong> ready for signature and Word/PDF printing.
+            </p>
+          </div>
+
+          <div class="cards-3">
+            <div class="info-card forest">
+              <div class="info-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                  <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+                <span>Step 1: Pick Case &amp; Speak</span>
+              </div>
+              <p>Choose your case at the top, click the green <strong>START MICROPHONE</strong> button, and dictate your Order or record the courtroom hearing.</p>
+            </div>
+
+            <div class="info-card brass">
+              <div class="info-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <path d="m9 15 2 2 4-4"/>
+                </svg>
+                <span>Step 2: Format &amp; Confirm</span>
+              </div>
+              <p>Click <strong>Prepare Finished Paper</strong>. Review any <code>[____]</code> blanks listed under <strong>Please Confirm</strong> and listen back with <strong>Read Aloud Check</strong>.</p>
+            </div>
+
+            <div class="info-card oxblood">
+              <div class="info-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9"/>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                  <rect x="6" y="14" width="12" height="8"/>
+                </svg>
+                <span>Step 3: Print or Export</span>
+              </div>
+              <p>Save privately to your local Case Files, or download cleanly as <strong>Word (.docx)</strong>, <strong>Plain Text (.txt)</strong>, or <strong>Print / Save PDF</strong>.</p>
+            </div>
+          </div>
+
+          <div class="pill-strip">
+            <span class="feature-pill">Zero Invention: Missing items marked <code>[____]</code></span>
+            <span class="feature-pill">BNS / IPC &amp; BNSS / CrPC Never Altered</span>
+            <span class="feature-pill">English, Hindi (Devanagari) &amp; Telugu</span>
+            <span class="feature-pill">Private Local Files on Your Computer</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Press Right Arrow or Next to continue</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide" data-index="1">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 2 &middot; Getting Started</p>
+            <h2>How to Open &amp; One-Time Chambers Setup</h2>
+          </div>
+          <span class="slide-badge">Tab 5: Settings &amp; Guide</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="split-layout">
+            <div class="points-panel">
+              <p class="lead-copy">You only need to set up your Court details and optional Gemini key once:</p>
+              <ol class="step-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <div><strong>Open the Desk:</strong> Double-click <code>Start_Stenographer.bat</code> in your folder. Your browser opens automatically to the Desk.</div>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <div><strong>Add Gemini AI Key (Optional):</strong> Go to Tab <strong>5. Settings &amp; Guide</strong>, click <strong>Open Google AI Studio</strong>, paste your key, and click <strong>Save &amp; Test Key</strong>.</div>
+                </li>
+                <li>
+                  <span class="step-num">3</span>
+                  <div><strong>Set Bench Details for <code>Sd/-</code>:</strong> Enter your Court Name, Default Language, <strong>Hon'ble Judge's Name</strong>, and <strong>Judge's Designation</strong>, then click <strong>Save Court Defaults</strong>.</div>
+                </li>
+              </ol>
+
+              <div class="callout-note callout-forest">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <div><strong>Works Without Internet Too:</strong> Even without a Gemini key, Free Browser Voice and Offline Formatting prepare structured orders and transcripts locally.</div>
+              </div>
+            </div>
+
+            <div class="shot-frame">
+              <img src="docs/guide_shots/06_settings_guide.png" alt="Tab 5 Settings and Guide showing Gemini AI Setup, Default Court and Bench Details, Personal Shorthand Dictionary, and Simple Daily Guide" />
+              <div class="shot-caption">Tab 5: One-time Gemini setup, Sd/- signature defaults, personal shorthand, and daily guide</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 2 of 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide" data-index="2">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 3 &middot; Tab 1 (Home Screen)</p>
+            <h2>Judge's Dictation: Speaking &amp; Languages</h2>
+          </div>
+          <span class="slide-badge">Tab 1: Judge's Dictation</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="split-layout">
+            <div class="points-panel">
+              <p class="lead-copy">The Desk opens directly onto <strong>1. Judge's Dictation</strong> so you can start speaking immediately:</p>
+              <ol class="step-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <div><strong>Pick Active Case:</strong> Select a case from the top bar so Court Name, Case No., Petitioner, and Respondent auto-fill.</div>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <div><strong>Choose Language &amp; Type:</strong> Select <strong>English (India)</strong>, <strong>Hindi</strong>, <strong>Telugu</strong>, or <strong>Auto-detect</strong>, and pick <code>ORDER</code>, <code>INTERIM ORDER</code>, <code>JUDGMENT</code>, <code>NOTICE</code>, or <code>LETTER</code>.</div>
+                </li>
+                <li>
+                  <span class="step-num">3</span>
+                  <div><strong>Speak or Tap Stamps:</strong> Click the green <strong>START MICROPHONE</strong> button (with <strong>Pause</strong> and <code>00:00</code> timer), or insert routine lines with <strong>Quick Order Stamps</strong>.</div>
+                </li>
+              </ol>
+
+              <div class="callout-note">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <div><strong>Translation Rule:</strong> Text stays strictly in the language you spoke. A separate <code>--- TRANSLATION ---</code> section is added only if you select one in <strong>Optional Translation</strong>.</div>
+              </div>
+            </div>
+
+            <div class="shot-frame">
+              <img src="docs/guide_shots/01_judge_dictation_input.png" alt="Tab 1 Judge's Dictation showing Start Microphone button, language selector, document types, quick order stamps, and dictation box" />
+              <div class="shot-caption">Tab 1 Step A: Live microphone, language options, document type pills, and quick order stamps</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 3 of 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide" data-index="3">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 4 &middot; Tab 1 (Output &amp; Export)</p>
+            <h2>Finished Court Paper, Sd/-, Please Confirm &amp; Exports</h2>
+          </div>
+          <span class="slide-badge">Tab 1: Step B</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="split-layout">
+            <div class="points-panel">
+              <p class="lead-copy">Press <strong>Prepare Finished Paper</strong> to turn your spoken points into an official Indian court layout:</p>
+              <ol class="step-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <div><strong>Complete Indian Court Format:</strong> Generates <code>IN THE COURT OF ...</code>, Case No., <code>versus</code>, title, numbered paragraphs, separate operative order, <code>Sd/-</code> signature block, and pronouncement closing line.</div>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <div><strong>Check <code>Please Confirm</code>:</strong> Any missing date, cost, or unclear detail is marked <code>[____]</code> and listed right below the sheet. Click <strong>Jump to Next [____]</strong> to fill each blank.</div>
+                </li>
+                <li>
+                  <span class="step-num">3</span>
+                  <div><strong>Save or Print Ready Copy:</strong> Click <strong>Save Document</strong> (or press <code>Ctrl+S</code>), or export cleanly to <strong>Word (.docx)</strong>, <strong>Plain Text (.txt)</strong>, or <strong>Print / Save PDF</strong>.</div>
+                </li>
+              </ol>
+            </div>
+
+            <div class="shot-frame">
+              <img src="docs/guide_shots/02_judge_finished_paper.png" alt="Tab 1 Step B showing formatted ORDER with Sd/- signature block, closing line, Please Confirm checklist, and Word/Text/Print export buttons" />
+              <div class="shot-caption">Tab 1 Step B: Finished ORDER paper with Sd/- signature block, Please Confirm box, and exports</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 4 of 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide" data-index="4">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 5 &middot; Tab 2 (Verbatim Proceedings)</p>
+            <h2>Record of Proceedings &amp; Courtroom Notations</h2>
+          </div>
+          <span class="slide-badge">Tab 2: Record of Proceedings</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="split-layout">
+            <div class="points-panel">
+              <p class="lead-copy">For live open-court hearings, arguments, and witness cross-examination, switch to <strong>2. Record of Proceedings</strong>:</p>
+              <ol class="step-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <div><strong>One-Tap Speaker Labels:</strong> Click <code>JUDGE:</code>, <code>COUNSEL FOR PETITIONER:</code>, <code>COUNSEL FOR RESPONDENT:</code>, <code>WITNESS:</code>, <code>PUBLIC PROSECUTOR:</code>, <code>Q:</code>, or <code>A:</code> whenever the speaker changes.</div>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <div><strong>Exact Judicial Notations:</strong> Insert <code>[inaudible]</code>, <code>[unclear: word?]</code>, <code>[crosstalk]</code>, <code>[pause]</code>, <code>[witness sworn in]</code>, <code>[sic]</code>, or <code>-- End of record --</code> in one click.</div>
+                </li>
+                <li>
+                  <span class="step-num">3</span>
+                  <div><strong>Timestamps &amp; Exhibits:</strong> Tick <strong>Add time stamp to speaker lines</strong> for timed logs, and click <strong>Log Exhibit to Case</strong> to record marked exhibits straight into Tab 4.</div>
+                </li>
+              </ol>
+            </div>
+
+            <div class="shot-frame">
+              <img src="docs/guide_shots/03_record_proceedings.png" alt="Tab 2 Record of Proceedings showing speaker chips, courtroom notations, timestamp option, and verbatim foolscap record" />
+              <div class="shot-caption">Tab 2: Verbatim courtroom recording with speaker tags, notations, and exhibit logging</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 5 of 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide" data-index="5">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 6 &middot; Tab 3 (Proofreading &amp; Checking)</p>
+            <h2>Proofread &amp; Format Rough Notes Safely</h2>
+          </div>
+          <span class="slide-badge">Tab 3: Proofread &amp; Format</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="split-layout">
+            <div class="points-panel">
+              <p class="lead-copy">Paste rough shorthand or click <strong>Copy from Proceedings</strong> to clean up spelling, grammar, and formatting:</p>
+              <ol class="step-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <div><strong>Choose Format Mode:</strong> Pick <strong>Proofread &amp; Check Only</strong>, <strong>Official Record of Proceedings</strong> (<code>-- End of record --</code>), or <strong>Witness Deposition</strong> (<code>R.O. &amp; A.C.</code>).</div>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <div><strong>Inspect <code>Changes Made</code> &amp; <code>Needs Your Decision</code>:</strong> Review every grammar fix made and any <code>[inaudible]</code> or unclear numbers needing your decision.</div>
+                </li>
+              </ol>
+
+              <div class="callout-note">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v18"/>
+                  <path d="M5 7h14"/>
+                  <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7Z"/>
+                  <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7Z"/>
+                </svg>
+                <div><strong>Strict BNS / IPC Non-Conversion Rule:</strong> If a speaker or draft says IPC, CrPC, or Evidence Act — or BNS, BNSS, or BSA — it is kept <strong>exactly as stated</strong> and never converted.</div>
+              </div>
+            </div>
+
+            <div class="shot-frame">
+              <img src="docs/guide_shots/04_proofread_format.png" alt="Tab 3 Proofread and Format showing Step A raw notes, Step B formatted record ending with End of record, and Changes Made / Needs Your Decision" />
+              <div class="shot-caption">Tab 3: Side-by-side proofreading with Changes Made and Needs Your Decision checklist</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 6 of 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide" data-index="6">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 7 &middot; Tab 4 (Chambers Filing &amp; Schedule)</p>
+            <h2>Case Files, File Index &amp; Daily Cause List</h2>
+          </div>
+          <span class="slide-badge">Tab 4: Case Files &amp; Cause List</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="split-layout">
+            <div class="points-panel">
+              <p class="lead-copy">Keep every matter, hearing time, exhibit list, and saved document neatly organized on your own computer:</p>
+              <ol class="step-list">
+                <li>
+                  <span class="step-num">1</span>
+                  <div><strong>Daily Cause List &amp; Hearing Time:</strong> Record next hearing date and time (e.g. <code>10:30 AM</code>), filter by <strong>All</strong>, <strong>Today</strong>, or <strong>Confidential</strong>, and click <strong>Start Dictation</strong> on any case.</div>
+                </li>
+                <li>
+                  <span class="step-num">2</span>
+                  <div><strong>File Index &amp; Chambers Notes:</strong> Maintain dated document page ranges (<code>Date | Document | Pages</code>), Exhibits, and private Chambers Reminders inside each case.</div>
+                </li>
+                <li>
+                  <span class="step-num">3</span>
+                  <div><strong>Track Document Status:</strong> Filter saved orders and transcripts by <strong>Needs Proofread</strong>, <strong>Ready for Judge</strong>, or <strong>Signed &amp; Sealed</strong>, and export Word/Text anytime.</div>
+                </li>
+              </ol>
+            </div>
+
+            <div class="shot-frame">
+              <img src="docs/guide_shots/05_case_files_cause_list.png" alt="Tab 4 Case Files and Cause List showing scheduled cases with hearing times and saved documents list" />
+              <div class="shot-caption">Tab 4: Searchable Daily Cause List, Confidential badges, and Saved Transcripts &amp; Orders</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 7 of 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8 -->
+    <section class="slide" data-index="7">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 8 &middot; Built-In Helpers</p>
+            <h2>Everyday Time-Savers Built Into the Desk</h2>
+          </div>
+          <span class="slide-badge">Practical Tools</span>
+        </div>
+
+        <div class="slide-body">
+          <div class="cards-2">
+            <div class="info-card brass">
+              <div class="info-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/>
+                  <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/>
+                </svg>
+                <span>Personal Shorthand Dictionary</span>
+              </div>
+              <p>Common abbreviations like <code>u/s</code>, <code>r/w</code>, <code>Ld.</code>, and <code>adj.</code> expand automatically. Add your own custom shortcuts (e.g. <code>p/c</code> &rarr; <code>perused the case file</code>) in Tab 5 and click <strong>Expand Shorthand Now</strong> anytime.</p>
+            </div>
+
+            <div class="info-card">
+              <div class="info-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+                </svg>
+                <span>Read Aloud Check</span>
+              </div>
+              <p>Click <strong>Read Aloud Check</strong> on any paper to hear it spoken clearly at a comfortable proofreading pace (English, Hindi, or Telugu) while you verify against your physical bench notes.</p>
+            </div>
+
+            <div class="info-card oxblood">
+              <div class="info-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <span>Find &amp; Replace + Multi-Step Undo</span>
+              </div>
+              <p>Need to correct a witness name or date across an entire record? Open <strong>Find &amp; Replace</strong> in Tab 2, click <strong>Replace All</strong>, and use <strong>Undo</strong> anytime if you change your mind.</p>
+            </div>
+
+            <div class="info-card forest">
+              <div class="info-card-title">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+                  <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/>
+                  <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3Z"/>
+                </svg>
+                <span>Recorded Audio Upload &amp; Speed Control</span>
+              </div>
+              <p>Have a voice memo or court recording (MP3, WAV, M4A)? Upload it in Tab 1 to play it back at <strong>0.75x, 1x, or 1.25x</strong> speed or transcribe it straight into your dictation box.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 8 of 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 9 -->
+    <section class="slide" data-index="8">
+      <div>
+        <div class="slide-head">
+          <div>
+            <p class="slide-kicker">Slide 9 &middot; Chambers Quick Reference</p>
+            <h2>Quick Daily Cheat Sheet &amp; Tips</h2>
+          </div>
+          <span class="slide-badge">Keep Beside Your Desk</span>
+        </div>
+
+        <div class="slide-body">
+          <table class="cheat-table">
+            <thead>
+              <tr>
+                <th>Task</th>
+                <th>Where to Go</th>
+                <th>Key Buttons &amp; Tip</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Dictate an Order, Judgment, Notice, or Letter</strong></td>
+                <td>Tab 1: Judge's Dictation</td>
+                <td>Pick Case &rarr; Pick Type (<code>ORDER</code>, <code>JUDGMENT</code>, etc.) &rarr; <strong>START MICROPHONE</strong> &rarr; <strong>Prepare Finished Paper</strong>.</td>
+              </tr>
+              <tr>
+                <td><strong>Record Open-Court Testimony</strong></td>
+                <td>Tab 2: Record of Proceedings</td>
+                <td>Click <strong>START MICROPHONE</strong>, tap <code>JUDGE:</code> / <code>WITNESS:</code> / <code>Q:</code> / <code>A:</code>, finish with <code>-- End of record --</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Fix Grammar &amp; Check Unclear Words</strong></td>
+                <td>Tab 3: Proofread &amp; Format</td>
+                <td>Click <strong>Proofread &amp; Format</strong>, inspect <strong>Changes Made</strong> &amp; <strong>Needs Your Decision</strong>, use <strong>Jump to Next [VERIFY]</strong>.</td>
+              </tr>
+              <tr>
+                <td><strong>Save, Print, or Send to Word</strong></td>
+                <td>Bottom of Tab 1, 2, or 3</td>
+                <td>Press <strong>Ctrl + S</strong> to save anytime, or click <strong>Word (.docx)</strong>, <strong>Plain Text (.txt)</strong>, or <strong>Print / Save PDF</strong>.</td>
+              </tr>
+              <tr>
+                <td><strong>Manage Cause List &amp; Exhibits</strong></td>
+                <td>Tab 4: Case Files &amp; Cause List</td>
+                <td>Search by case number or filter <strong>Today</strong> / <strong>Confidential</strong>; keep File Index and Chambers Notes updated.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="callout-note callout-forest" style="margin-top: 16px;">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <div><strong>Tip for Easy Reading:</strong> Click <strong>Text: Large / Normal</strong> in the top-right corner of the Desk anytime, and click <strong>Print / Save as PDF</strong> above to keep a printed copy of these 9 slides on your desk.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-foot">
+        <span>Court Stenographer Desk &middot; Training Presentation</span>
+        <span>Slide 9 of 9 &middot; End of Guide</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="deck-bottom-nav no-print">
+    <button id="btn-prev" class="btn btn-nav" type="button">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="19" y1="12" x2="5" y2="12"/>
+        <polyline points="12 19 5 12 12 5"/>
+      </svg>
+      <span>Previous Slide</span>
+    </button>
+
+    <div class="kbd-hint">Tip: Use Left / Right Arrow keys or Spacebar to move between slides</div>
+
+    <button id="btn-next" class="btn btn-nav-primary" type="button">
+      <span>Next Slide</span>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="5" y1="12" x2="19" y2="12"/>
+        <polyline points="12 5 19 12 12 19"/>
+      </svg>
+    </button>
+  </footer>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const dots = Array.from(document.querySelectorAll(".dot-btn"));
+      const counterEl = document.getElementById("slide-counter");
+      const prevBtn = document.getElementById("btn-prev");
+      const nextBtn = document.getElementById("btn-next");
+      const printBtn = document.getElementById("btn-print-deck");
+      let current = 0;
+
+      function showSlide(index) {
+        const clamped = Math.max(0, Math.min(slides.length - 1, index));
+        current = clamped;
+        slides.forEach((s, idx) => s.classList.toggle("active", idx === current));
+        dots.forEach((d, idx) => d.classList.toggle("active", idx === current));
+        counterEl.textContent = `Slide ${current + 1} of ${slides.length}`;
+        prevBtn.disabled = current === 0;
+        nextBtn.disabled = current === slides.length - 1;
+      }
+
+      prevBtn.addEventListener("click", () => showSlide(current - 1));
+      nextBtn.addEventListener("click", () => showSlide(current + 1));
+      printBtn.addEventListener("click", () => window.print());
+
+      dots.forEach((dot) => {
+        dot.addEventListener("click", () => {
+          const target = Number(dot.dataset.slide);
+          if (!Number.isNaN(target)) showSlide(target);
+        });
+      });
+
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+          ev.preventDefault();
+          showSlide(current + 1);
+        } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+          ev.preventDefault();
+          showSlide(current - 1);
+        } else if (ev.key === " " && document.activeElement?.tagName !== "BUTTON") {
+          ev.preventDefault();
+          showSlide(current + 1);
+        } else if (ev.key === "Home") {
+          ev.preventDefault();
+          showSlide(0);
+        } else if (ev.key === "End") {
+          ev.preventDefault();
+          showSlide(slides.length - 1);
+        }
+      });
+
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>
