@@ -48,7 +48,7 @@ A simple, big-button **Personal Stenographer for an Hon'ble Judge in India** —
    ./Start_Court_Stenographer.sh
    ```
    *(Optional)* Run `./Create_Ubuntu_Shortcut.sh` to place a **Court Stenographer** launcher on your Ubuntu Desktop (right-click the icon -> **Allow Launching** if prompted).
-   - *Browser tip on Ubuntu:* Use **Google Chrome** or **Chromium** if you want the offline **Free Browser Voice** fallback; **Gemini AI Live** works in any modern browser.
+   - Under **Settings & Guide**, enable **Local only** to keep processing on this PC. Microphone use requires on-device browser support and an installed language. Otherwise type and format locally. Ordinary browser voice may send audio to a remote service.
 
 ---
 
@@ -86,3 +86,11 @@ Inside `.agents/skills/`:
 - `court-transcript-preparation` — Proofreading, shorthand expansion (`indian-legal-abbreviations.md`), and deposition formatting
 - `court-judgment-order-drafting` — Indian court Judgment, Order, Notice & Correspondence templates (`indian-court-templates.md`)
 - `court-record-schedule-support` — Case file indexing, exhibit tracking, and judicial confidentiality rules
+
+## Recover a damaged case register
+
+In **Case Files**, choose a dated backup and click **Restore selected backup**. The app preserves the damaged register.
+
+For command-line recovery, close the app. Open a terminal in this project folder and run `python -m app.storage --list-backups`.
+Choose the dated filename you want and run `python -m app.storage --restore BACKUP_FILENAME`, then restart the app.
+The previous register stays in `data/` and case snapshots stay in `data/backups/`. These files contain confidential case material.

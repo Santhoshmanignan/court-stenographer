@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from typing import Any
 
 # Curated Indian courtroom vocabulary for Gemini speech biasing (<= 100 phrases).
@@ -288,13 +287,15 @@ def analyze_transcript_offline(
 ) -> tuple[list[str], list[str]]:
     """Compute honest deterministic changes_made and needs_decision lists for offline formatting/proofreading."""
     changes: list[str] = []
-    expanded_only = expand_shorthand(raw_text, custom_abbreviations=custom_abbreviations)
+    expanded_only = raw_text.strip()
+    if transcript_style == "proofread":
+        expanded_only = expand_shorthand(raw_text, custom_abbreviations=custom_abbreviations)
     if expanded_only != (raw_text or "").strip():
         changes.append("Expanded Indian legal and personal shorthand abbreviations")
     _, label_changed = _standardize_speaker_labels(expanded_only)
     if label_changed:
         changes.append("Standardized courtroom speaker labels (e.g. JUDGE:, COUNSEL:, Q:, A:)")
-    if re.search(r"[ \t]{2,}", raw_text or ""):
+    if transcript_style == "proofread" and re.search(r"[ \t]{2,}", raw_text or ""):
         changes.append("Normalized spacing and line breaks")
     style = (transcript_style or "proceedings").strip().lower()
     if style != "proofread":
@@ -313,18 +314,18 @@ def format_transcript_offline(
 ) -> str:
     """Format raw dictation into a clean Indian court transcript or proofread text without network calls."""
     meta = meta or {}
-    expanded = expand_shorthand(raw_text, custom_abbreviations=custom_abbreviations)
-    if not expanded:
-        return ""
-
-    standardized, _ = _standardize_speaker_labels(expanded)
     style = (transcript_style or "proceedings").strip().lower()
-
+    text = raw_text.strip()
+    if not text:
+        return ""
+    if style == "proofread":
+        text = expand_shorthand(text, custom_abbreviations=custom_abbreviations)
+    standardized, _ = _standardize_speaker_labels(text)
     if style == "proofread":
         return standardized.strip()
 
     header = _header_lines(meta)
-    date_str = (meta.get("hearing_date") or datetime.now().strftime("%d.%m.%Y")).strip()
+    date_str = str(meta.get("hearing_date") or "").strip() or "[____: Hearing date]"
 
     if style == "deposition":
         title = "DEPOSITION OF WITNESS"
@@ -332,12 +333,9 @@ def format_transcript_offline(
             f"Dated: {date_str}",
             "",
             "Witness Name: [____: Name], Aged about [____: Age] years, S/o / D/o / W/o [____: Parent/Spouse], Occupation: [____: Occupation], Residing at [____: Address].",
-            "Solemnly affirmed / Sworn on oath in open Court.",
             "",
-            "EXAMINATION-IN-CHIEF / RECORDED STATEMENT:",
+            "RECORDED STATEMENT:",
             standardized,
-            "",
-            "(Read over to the witness and admitted to be correct — R.O. & A.C.)",
             "",
             "Signature of Witness                    Presiding Officer / Hon'ble Judge",
             "",
@@ -366,7 +364,7 @@ def build_template_offline(
     meta = meta or {}
     expanded = expand_shorthand(dictated_text, custom_abbreviations=custom_abbreviations)
     header = _header_lines(meta)
-    date_str = (meta.get("hearing_date") or datetime.now().strftime("%d.%m.%Y")).strip()
+    date_str = str(meta.get("hearing_date") or "").strip() or "[____: Hearing date]"
     canonical_type = normalize_doc_type(doc_type)
     judge_name = (meta.get("judge_name") or "[____: Hon'ble Judge Name]").strip()
     judge_designation = (

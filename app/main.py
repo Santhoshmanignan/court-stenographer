@@ -6,6 +6,7 @@ import asyncio
 import tempfile
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import uvicorn
 from starlette.applications import Starlette
@@ -18,6 +19,24 @@ from starlette.websockets import WebSocket
 from . import docx_exporter, gemini_service, legal_formatter, storage
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+live_sessions: set[asyncio.Task] = set()
+
+
+async def register_error(_request: Request, exc: storage.RegisterError) -> JSONResponse:
+    return JSONResponse({"ok": False, "error": str(exc),
+                         "backups": [p.name for p in storage.case_backups()]}, status_code=503)
+
+
+def local_only_response() -> JSONResponse:
+    return JSONResponse({"ok": False, "error": "Local only is on. Cloud processing is disabled."},
+                        status_code=403)
+
+
+def download_headers(filename: str) -> dict[str, str]:
+    fallback = filename if filename.isascii() else "Court_Document" + Path(filename).suffix
+    return {"Content-Disposition": f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename)}"}
 
 
 async def api_health(_request: Request) -> JSONResponse:
@@ -47,11 +66,16 @@ async def api_get_settings(_request: Request) -> JSONResponse:
 async def api_update_settings(request: Request) -> JSONResponse:
     body = await request.json()
     updated = storage.update_settings(body if isinstance(body, dict) else {})
+    if updated["local_only"]:
+        for task in list(live_sessions):
+            task.cancel()
     return JSONResponse(updated)
 
 
 async def api_test_key(request: Request) -> JSONResponse:
     body = await request.json()
+    if storage.get_settings_raw()["local_only"]:
+        return local_only_response()
     candidate = str((body or {}).get("gemini_api_key") or "").strip()
     if not candidate or "••••" in candidate:
         candidate = storage.get_settings_raw().get("resolved_api_key", "")
@@ -61,6 +85,19 @@ async def api_test_key(request: Request) -> JSONResponse:
 
 async def api_list_cases(_request: Request) -> JSONResponse:
     return JSONResponse({"cases": storage.list_cases()})
+
+
+async def api_restore_cases(request: Request) -> JSONResponse:
+    try:
+        storage.list_cases()
+    except storage.RegisterError:
+        body = await request.json()
+        try:
+            storage.restore_cases(body.get("backup", ""))
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        return JSONResponse({"ok": True})
+    return JSONResponse({"ok": False, "error": "The working register is readable."}, status_code=409)
 
 
 async def api_save_case(request: Request) -> JSONResponse:
@@ -135,6 +172,8 @@ async def api_delete_document(request: Request) -> JSONResponse:
 
 
 async def api_transcribe_audio(request: Request) -> JSONResponse:
+    if storage.get_settings_raw()["local_only"]:
+        return local_only_response()
     form = await request.form()
     upload = form.get("audio")
     if upload is None:
@@ -153,7 +192,10 @@ async def api_transcribe_audio(request: Request) -> JSONResponse:
     if not raw_bytes:
         return JSONResponse({"ok": False, "error": "The selected audio file is empty."}, status_code=400)
 
-    api_key = storage.get_settings_raw().get("resolved_api_key", "")
+    settings = storage.get_settings_raw()
+    if settings["local_only"]:
+        return local_only_response()
+    api_key = settings.get("resolved_api_key", "")
     tmp_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
@@ -194,7 +236,7 @@ async def api_expand_shorthand(request: Request) -> JSONResponse:
 async def api_format_transcript(request: Request) -> JSONResponse:
     body: dict[str, Any] = await request.json()
     settings = storage.get_settings_raw()
-    api_key = settings.get("resolved_api_key", "")
+    api_key = "" if settings["local_only"] else settings.get("resolved_api_key", "")
     custom_abbreviations = settings.get("custom_abbreviations", [])
     language_code = str(body.get("language_code") or settings.get("default_language") or "en-IN")
     translate_to = str(body.get("translate_to") or "")
@@ -215,7 +257,7 @@ async def api_format_transcript(request: Request) -> JSONResponse:
 async def api_draft_document(request: Request) -> JSONResponse:
     body: dict[str, Any] = await request.json()
     settings = storage.get_settings_raw()
-    api_key = settings.get("resolved_api_key", "")
+    api_key = "" if settings["local_only"] else settings.get("resolved_api_key", "")
     custom_abbreviations = settings.get("custom_abbreviations", [])
     language_code = str(body.get("language_code") or settings.get("default_language") or "en-IN")
     translate_to = str(body.get("translate_to") or "")
@@ -253,10 +295,8 @@ async def api_export_docx(request: Request) -> Response:
     return Response(
         content=docx_bytes,
         media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={
-            "Content-Disposition": f'attachment; filename="{out_path.name}"',
-            "X-Saved-Path": str(out_path),
-        },
+        headers={**download_headers(out_path.name),
+                 "X-Saved-Path": str(out_path) if str(out_path).isascii() else quote(str(out_path))},
     )
 
 
@@ -279,9 +319,7 @@ async def api_export_text(request: Request) -> Response:
     return Response(
         content=normalized.encode("utf-8"),
         media_type="text/plain; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="{filename}"',
-        },
+        headers=download_headers(filename),
     )
 
 
@@ -311,22 +349,30 @@ async def ws_live_transcribe(websocket: WebSocket) -> None:
     except Exception:
         pass
 
-    api_key = storage.get_settings_raw().get("resolved_api_key", "")
-    await gemini_service.run_live_transcribe_bridge(
+    settings = storage.get_settings_raw()
+    if settings["local_only"]:
+        await websocket.close(code=1008, reason="Local only is enabled")
+        return
+    bridge = asyncio.create_task(gemini_service.run_live_transcribe_bridge(
         websocket=websocket,
-        api_key=api_key,
+        api_key=settings.get("resolved_api_key", ""),
         mode=mode,
         language_code=language_code,
         source_text=source_text,
-    )
+    ))
+    live_sessions.add(bridge)
+    try:
+        await bridge
+    except asyncio.CancelledError:
+        await websocket.close(code=1008)
+    finally:
+        live_sessions.discard(bridge)
 
 
 async def index_page(_request: Request) -> Response:
     index_file = STATIC_DIR / "index.html"
     return Response(index_file.read_text(encoding="utf-8"), media_type="text/html; charset=utf-8")
 
-
-storage.ensure_storage()
 
 routes = [
     Route("/", index_page, methods=["GET"]),
@@ -335,6 +381,7 @@ routes = [
     Route("/api/settings", api_update_settings, methods=["POST"]),
     Route("/api/settings/test-key", api_test_key, methods=["POST"]),
     Route("/api/cases", api_list_cases, methods=["GET"]),
+    Route("/api/cases/restore", api_restore_cases, methods=["POST"]),
     Route("/api/cases", api_save_case, methods=["POST"]),
     Route("/api/cases/{case_id}", api_delete_case, methods=["DELETE"]),
     Route("/api/cases/{case_id}/exhibits", api_add_case_exhibit, methods=["POST"]),
@@ -353,7 +400,7 @@ routes = [
     Mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static"),
 ]
 
-app = Starlette(routes=routes)
+app = Starlette(routes=routes, exception_handlers={storage.RegisterError: register_error})
 
 
 def run_server(host: str = "127.0.0.1", port: int = 8765) -> None:

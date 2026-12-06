@@ -103,7 +103,7 @@ VIDEO_SCENES: tuple[VideoScene, ...] = (
         beats=(
             SceneBeat(
                 narration="Open Settings to paste your Gemini key once for AI.",
-                subtitle="Paste your Gemini key once in Settings — or use Free Browser Voice offline.",
+                subtitle="Enable Local only in Settings for on-device processing.",
                 spotlight=(0.03, 0.08, 0.49, 0.56),
                 zoom=(1.01, 1.05),
                 focus=(0.26, 0.34),
@@ -570,7 +570,7 @@ def build_pptx() -> Path:
                 ("Personal Shorthand Dictionary", "Add recurring short forms (like p/c or s.o.p.) so they expand cleanly everywhere."),
             ],
             "No Key Needed to Begin",
-            "Free Browser Voice (Edge/Chrome), offline formatting, case files, and Word (.docx) export work immediately.",
+            "Typing, local formatting, case files, and Word export work offline. Local microphone use requires on-device recognition.",
         ),
         (
             "Tab 1 — Judge's Dictation",

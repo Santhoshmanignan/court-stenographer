@@ -76,12 +76,14 @@ const undoState = Object.fromEntries(
 );
 
 const state = {
+  micSession: 0,
   settings: null,
   cases: [],
   documents: [],
   activeCaseId: "",
   captureMode: "VERBATIM",
   orderDocType: "ORDER",
+  orderReviewNotes: [],
   isRecording: false,
   isPaused: false,
   recEngineActive: "", // "gemini" | "browser" | ""
@@ -139,7 +141,9 @@ async function apiJson(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || data.message || `Request failed (${res.status})`);
+    const error = new Error(data.error || data.message || `Request failed (${res.status})`);
+    error.backups = data.backups;
+    throw error;
   }
   return data;
 }
@@ -174,7 +178,9 @@ function switchTab(tabName) {
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     const active = btn.dataset.tab === tabName;
     btn.classList.toggle("active", active);
+    if (active) $("view-title").textContent = btn.querySelector(".tab-text").textContent;
     btn.setAttribute("aria-selected", active ? "true" : "false");
+    btn.tabIndex = active ? 0 : -1;
   });
   document.querySelectorAll(".tab-panel").forEach((panel) => {
     panel.classList.toggle("active", panel.id === `tab-${tabName}`);
@@ -234,6 +240,10 @@ function refreshEditorMetrics(editorId) {
     }
   }
 
+  if (editorId === "order-dictation-input") {
+    const words = computeTextStats(val).words;
+    $("dictated-word-count").textContent = words + (words === 1 ? " word" : " words");
+  }
   const statsEl = cfg.statsId ? $(cfg.statsId) : null;
   if (statsEl) {
     statsEl.textContent = formatStatsLabel(computeTextStats(val));
@@ -242,7 +252,13 @@ function refreshEditorMetrics(editorId) {
   const verifyPill = cfg.verifyPillId ? $(cfg.verifyPillId) : null;
   if (verifyPill) {
     const matches = findVerifyMatches(val);
-    const count = matches.length;
+    const isOrder = editorId === "order-formatted-output";
+    const count = matches.length + (isOrder ? state.orderReviewNotes.length : 0);
+    if (isOrder) {
+      renderOrderConfirmPanel(matches);
+      $("order-review-state").textContent = !val.trim() ? "No draft prepared"
+        : count ? count + (count === 1 ? " item to confirm" : " items to confirm") : "Draft available";
+    }
     verifyPill.classList.remove("has-issues", "all-clear");
     if (!val.trim()) {
       verifyPill.textContent = "0 checks needed";
@@ -431,17 +447,52 @@ function renderReviewList(listId, items, emptyFallback = "") {
   });
 }
 
-function renderOrderConfirmPanel(items) {
-  const panel = $("order-confirm-panel");
-  if (!panel) return;
-  const clean = (Array.isArray(items) ? items : []).map((s) => String(s || "").trim()).filter(Boolean);
-  if (!clean.length) {
-    panel.classList.add("hidden");
-    renderReviewList("order-confirm-list", []);
-    return;
+function renderOrderConfirmPanel(matches) {
+  const list = $("order-confirm-list");
+  list.replaceChildren();
+  for (const match of matches) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "review-location";
+    button.textContent = match.text;
+    button.addEventListener("click", () => {
+      selectAndScrollTextarea($("order-formatted-output"), match.start, match.end);
+    });
+    item.append(button);
+    list.append(item);
   }
-  renderReviewList("order-confirm-list", clean);
-  panel.classList.remove("hidden");
+  for (const note of state.orderReviewNotes) {
+    const item = document.createElement("li");
+    item.textContent = note;
+    list.append(item);
+  }
+  $("order-confirm-panel").classList.toggle("hidden", !list.childElementCount);
+}
+
+function showOrderReview(focus = false) {
+  const review = $("order-review");
+  review.open = true;
+  if (focus && $("tab-orders").classList.contains("active") && !state.isRecording) {
+    review.querySelector("summary").focus({ preventScroll: true });
+    review.scrollIntoView({ block: "start" });
+  }
+}
+
+function selectOrderType(button) {
+  state.orderDocType = button.dataset.docType;
+  document.querySelectorAll("[data-doc-type]").forEach((choice) => {
+    choice.classList.toggle("active", choice === button);
+    choice.setAttribute("aria-pressed", String(choice === button));
+  });
+}
+
+function updateVoiceSummary() {
+  const language = $("dictation-language-select").selectedOptions[0].textContent;
+  const translation = getTranslateTo();
+  const voice = state.settings?.local_only ? "Local only" : $("voice-engine-select").selectedOptions[0].textContent.split(" (")[0];
+  $("order-voice-summary").textContent = [language, voice, translation && "Translate to " + translation]
+    .filter(Boolean).join(" · ");
 }
 
 function renderTranscriptReviewPanel(changesMade, needsDecision) {
@@ -678,7 +729,7 @@ function getActiveMeta() {
     court_name: $("meta-court-name").value.trim(),
     court_level: state.settings?.court_level || "District & Sessions Court",
     case_number: $("meta-case-number").value.trim(),
-    hearing_date: $("meta-hearing-date").value.trim() || formatTodayIndia(),
+    hearing_date: $("meta-hearing-date").value.trim(),
     petitioner: $("meta-petitioner").value.trim(),
     respondent: $("meta-respondent").value.trim(),
     judge_name: $("meta-judge-name").value.trim(),
@@ -691,17 +742,17 @@ function applyDefaultsToMeta() {
   const s = state.settings || {};
   if (!$("meta-court-name").value) $("meta-court-name").value = s.court_name || "";
   if (!$("meta-judge-name").value) $("meta-judge-name").value = s.judge_name || "";
-  if (!$("meta-hearing-date").value) $("meta-hearing-date").value = formatTodayIndia();
 }
 
 function selectCaseById(caseId) {
+  if (state.activeCaseId !== (caseId || "")) $("meta-hearing-date").value = "";
   state.activeCaseId = caseId || "";
   $("active-case-select").value = state.activeCaseId;
   const c = state.cases.find((item) => item.id === caseId);
   const summaryEl = $("active-case-summary");
 
   if (!c) {
-    summaryEl.innerHTML = `<span class="pill-muted">Free Dictation — fill Court Header anytime</span>`;
+    summaryEl.innerHTML = ``;
     return;
   }
 
@@ -711,7 +762,6 @@ function selectCaseById(caseId) {
   $("meta-respondent").value = c.respondent || "";
   $("meta-judge-name").value = c.judge_name || state.settings?.judge_name || "";
   $("meta-confidential").checked = Boolean(c.confidential);
-  $("meta-hearing-date").value = formatTodayIndia();
 
   const metaParts = [];
   if ((c.stage || "").trim()) metaParts.push(`Stage: ${c.stage.trim()}`);
@@ -807,12 +857,22 @@ async function loadSettings() {
   state.settings = s;
 
   const pill = $("btn-ai-status");
-  if (s.api_key_configured) {
-    pill.textContent = "AI Ready (Gemini Connected)";
+  $("local-only").checked = s.local_only;
+  $("voice-engine-select").disabled = s.local_only;
+  $("btn-save-test-key").disabled = s.local_only;
+  $("btn-transcribe-file").disabled = s.local_only;
+  $("voice-engine-select").querySelector('[value="browser"]').textContent = s.local_only
+    ? "On-device voice" : "Free Browser Voice (may use internet)";
+  if (s.local_only) {
+    pill.textContent = "Local only";
+    pill.className = "status-pill status-ok";
+    $("voice-engine-select").value = "browser";
+  } else if (s.api_key_configured) {
+    pill.textContent = "Gemini configured";
     pill.className = "status-pill status-ok";
     $("voice-engine-select").value = "gemini";
   } else {
-    pill.textContent = "Setup Needed: Add Gemini Key";
+    pill.textContent = "Set up Gemini";
     pill.className = "status-pill status-warn";
     $("voice-engine-select").value = "browser";
   }
@@ -826,6 +886,7 @@ async function loadSettings() {
   $("set-judge-designation").value = s.judge_designation || "";
   $("set-steno-name").value = s.stenographer_name || "";
 
+  updateVoiceSummary();
   applyDefaultsToMeta();
   renderShorthandList();
 }
@@ -999,7 +1060,7 @@ function updateMicUI(recording, statusMsg) {
     const interimBox = $(dom.interimBoxId);
 
     if (btn) btn.classList.toggle("recording", activeHere);
-    if (label) label.textContent = activeHere ? "STOP MICROPHONE" : "START MICROPHONE";
+    if (label) label.textContent = activeHere ? "Stop microphone" : "Start microphone";
     if (pauseBtn) {
       pauseBtn.classList.toggle("hidden", !activeHere);
       pauseBtn.classList.toggle("paused", activeHere && state.isPaused);
@@ -1054,12 +1115,21 @@ async function startDictation(target = "order") {
     if (sameTarget) return;
   }
 
+  const session = ++state.micSession;
+  try {
+    const settings = await apiJson("/api/settings");
+    if (session !== state.micSession) return;
+    state.settings = settings;
+  } catch (err) {
+    showToast("Could not verify privacy settings. Microphone remains off.", true);
+    return;
+  }
   state.activeTarget = target;
   state.isPaused = false;
   state.smartSnapshotTaken = false;
   const textarea = getTargetTextarea(target);
   state.smartPrefix = textarea ? textarea.value : "";
-  const engine = $("voice-engine-select").value;
+  const engine = state.settings.local_only ? "browser" : $("voice-engine-select").value;
   const effectiveMode = target === "order" ? "SMART" : state.captureMode;
 
   if (engine === "gemini" && state.settings?.api_key_configured) {
@@ -1077,6 +1147,7 @@ async function startDictation(target = "order") {
 }
 
 async function startGeminiLiveMic(mode) {
+  const session = state.micSession;
   const dom = getMicDom(state.activeTarget);
   const lang = getDictationLanguage();
   try {
@@ -1089,6 +1160,10 @@ async function startGeminiLiveMic(mode) {
         autoGainControl: true,
       },
     });
+    if (session !== state.micSession) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     state.mediaStream = stream;
 
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -1200,13 +1275,14 @@ async function startGeminiLiveMic(mode) {
   }
 }
 
-function startBrowserSpeechMic() {
+async function startBrowserSpeechMic() {
+  const session = state.micSession;
   const dom = getMicDom(state.activeTarget);
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
     stopMicTimer();
     updateMicUI(false, "Browser voice is unavailable here.");
-    showToast("Browser voice is not available here. Please open in Edge/Chrome or add a Gemini API key in Settings.", true);
+    showToast("Browser voice is not available here. Please type your dictation or select a supported browser.", true);
     return;
   }
 
@@ -1214,12 +1290,28 @@ function startBrowserSpeechMic() {
   const browserLang = selectedLang === "auto" ? "en-IN" : selectedLang;
 
   const rec = new SpeechRec();
+  if (state.settings?.local_only) {
+    try {
+      if (selectedLang === "auto" || !("processLocally" in rec) ||
+          typeof SpeechRec.available !== "function" ||
+          await SpeechRec.available({ langs: [browserLang], processLocally: true }) !== "available") {
+        throw new Error("Choose a language with installed on-device recognition, or type your dictation.");
+      }
+      if (session !== state.micSession) return;
+      rec.processLocally = true;
+    } catch (err) {
+      stopMicTimer();
+      updateMicUI(false, "On-device voice unavailable. Typing is available.");
+      showToast(err.message, true);
+      return;
+    }
+  }
   rec.lang = browserLang;
   rec.continuous = true;
   rec.interimResults = true;
   state.speechRec = rec;
 
-  updateMicUI(true, `Listening with Free Browser Voice (${browserLang}) — speak clearly.`);
+  updateMicUI(true, `Listening with ${state.settings?.local_only ? "on-device voice" : "browser voice"} (${browserLang}) — speak clearly.`);
 
   rec.onresult = (event) => {
     const textarea = getTargetTextarea();
@@ -1328,7 +1420,7 @@ async function togglePauseDictation() {
     } else if (state.recEngineActive === "browser") {
       if (state.speechRec) {
         const browserLang = getDictationLanguage() === "auto" ? "en-IN" : getDictationLanguage();
-        updateMicUI(true, `Listening with Free Browser Voice (${browserLang}) — speak clearly.`);
+        updateMicUI(true, `Listening with ${state.settings?.local_only ? "on-device voice" : "browser voice"} (${browserLang}) — speak clearly.`);
         try {
           state.speechRec.start();
         } catch (_e) {
@@ -1378,6 +1470,7 @@ function cleanupAudioResources() {
 }
 
 function stopDictation() {
+  state.micSession++;
   state.isRecording = false;
   state.isPaused = false;
   state.recEngineActive = "";
@@ -1579,7 +1672,7 @@ async function transcribeUploadedAudio() {
   } catch (err) {
     showToast(err.message, true);
   } finally {
-    btn.disabled = false;
+    btn.disabled = Boolean(state.settings?.local_only);
     setButtonLabel(btn, "Transcribe Recording");
   }
 }
@@ -1643,20 +1736,17 @@ async function runDraftOrder() {
         translate_to: getTranslateTo(),
       }),
     });
+    const markers = new Set(findVerifyMatches(data.draft_text).map((match) => match.text));
+    state.orderReviewNotes = (data.please_confirm || []).filter((item) => !markers.has(item));
     setEditorValue("order-formatted-output", data.draft_text, { recordUndo: true });
-    renderOrderConfirmPanel(data.please_confirm || []);
-    const confirmCount = (data.please_confirm || []).length;
-    showToast(
-      data.note ||
-        (confirmCount
-          ? `${state.orderDocType} prepared — please confirm ${confirmCount} item(s) below.`
-          : `${state.orderDocType} prepared and ready for Sd/- signature!`)
-    );
+    $("order-status-select").value = "Draft";
+    showOrderReview(true);
+    showToast(data.note || "Draft prepared for review.");
   } catch (err) {
     showToast(err.message, true);
   } finally {
     btn.disabled = false;
-    setButtonLabel(btn, "Prepare Finished Paper");
+    setButtonLabel(btn, "Prepare draft");
   }
 }
 
@@ -1674,7 +1764,8 @@ async function downloadExportedFile(endpoint, payload, fallbackFilename) {
   const blob = await res.blob();
   const disp = res.headers.get("Content-Disposition") || "";
   const match = disp.match(/filename="([^"]+)"/);
-  const filename = match ? match[1] : fallbackFilename;
+  const encoded = disp.match(/filename\*=UTF-8''([^;]+)/i);
+  const filename = encoded ? decodeURIComponent(encoded[1]) : match ? match[1] : fallbackFilename;
 
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -1687,14 +1778,13 @@ async function downloadExportedFile(endpoint, payload, fallbackFilename) {
   return filename;
 }
 
-async function downloadDocx(contentText, title) {
+async function downloadDocx(contentText, title, meta = getActiveMeta()) {
   const text = (contentText || "").trim();
   if (!text) {
     showToast("There is no document text to download yet.", true);
     return;
   }
   try {
-    const meta = getActiveMeta();
     const filename = await downloadExportedFile(
       "/api/export-docx",
       {
@@ -1711,14 +1801,13 @@ async function downloadDocx(contentText, title) {
   }
 }
 
-async function downloadText(contentText, title) {
+async function downloadText(contentText, title, meta = getActiveMeta()) {
   const text = (contentText || "").trim();
   if (!text) {
     showToast("There is no document text to download yet.", true);
     return;
   }
   try {
-    const meta = getActiveMeta();
     const filename = await downloadExportedFile(
       "/api/export-text",
       {
@@ -1742,7 +1831,7 @@ async function saveDocumentRecord(docType, title, rawText, formattedText, status
       id: existingId,
       ...meta,
       doc_type: docType,
-      title: title || `${docType} — ${meta.case_number || formatTodayIndia()}`,
+      title: title || `${docType} — ${meta.case_number || $("meta-hearing-date").value.trim() || "Undated"}`,
       status,
       raw_text: rawText,
       formatted_text: formattedText,
@@ -1844,12 +1933,27 @@ function renderCasesList() {
 }
 
 async function loadCases() {
-  const data = await apiJson("/api/cases");
-  state.cases = data.cases || [];
+  try {
+    const data = await apiJson("/api/cases");
+    state.cases = data.cases || [];
+    $("case-recovery").classList.add("hidden");
+    $("btn-new-case").disabled = false;
+  } catch (err) {
+    if (!Array.isArray(err.backups)) throw err;
+    state.cases = [];
+    const backups = $("case-backup");
+    backups.replaceChildren(...err.backups.map((name) => new Option(name, name)));
+    $("case-recovery-message").textContent = err.message + (err.backups.length
+      ? " Choose a dated backup. A copy of the damaged file will be kept."
+      : " No local backups are available. Keep the original file for manual recovery.");
+    $("case-recovery").classList.remove("hidden");
+    $("restore-register").disabled = !err.backups.length;
+    $("btn-new-case").disabled = true;
+  }
 
   const select = $("active-case-select");
   const prev = state.activeCaseId;
-  select.innerHTML = `<option value="">-- Free Dictation (No Case Selected) --</option>`;
+  select.innerHTML = `<option value="">Free dictation</option>`;
   state.cases.forEach((c) => {
     const opt = document.createElement("option");
     opt.value = c.id;
@@ -1986,7 +2090,8 @@ function renderDocumentsList() {
       </div>
     `;
     item.querySelector('[data-act="open"]').onclick = () => {
-      if (d.case_id) selectCaseById(d.case_id);
+      selectCaseById(d.case_id || "");
+      $("meta-hearing-date").value = d.hearing_date || "";
       if (d.doc_type === "Transcript" || d.doc_type === "Proceedings") {
         state.currentTranscriptDocId = d.id;
         $("transcript-raw-input").value = d.raw_text || "";
@@ -2000,25 +2105,22 @@ function renderDocumentsList() {
         const matchingTypeBtn = Array.from(document.querySelectorAll("[data-doc-type]")).find(
           (b) => b.dataset.docType === canonicalDocType
         );
-        if (matchingTypeBtn) {
-          state.orderDocType = canonicalDocType;
-          document.querySelectorAll("[data-doc-type]").forEach((b) =>
-            b.classList.toggle("active", b === matchingTypeBtn)
-          );
-        }
+        if (matchingTypeBtn) selectOrderType(matchingTypeBtn);
+        state.orderReviewNotes = [];
         setEditorValue("order-dictation-input", d.raw_text || "", { resetUndo: true });
         const loadedOrder = d.formatted_text || "";
         setEditorValue("order-formatted-output", loadedOrder, { resetUndo: true });
-        renderOrderConfirmPanel(findVerifyMatches(loadedOrder).map((m) => m.text));
         $("order-status-select").value = d.status || "Draft";
         switchTab("orders");
+        if (loadedOrder) showOrderReview(true);
+        else $("order-review").open = false;
       }
       showToast(`Opened ${d.title}`);
     };
     item.querySelector('[data-act="docx"]').onclick = () =>
-      downloadDocx(d.formatted_text || d.raw_text, d.title);
+      downloadDocx(d.formatted_text || d.raw_text, d.title, d);
     item.querySelector('[data-act="txt"]').onclick = () =>
-      downloadText(d.formatted_text || d.raw_text, d.title);
+      downloadText(d.formatted_text || d.raw_text, d.title, d);
     item.querySelector('[data-act="del"]').onclick = async () => {
       if (!confirm(`Delete saved document "${d.title}"?`)) return;
       try {
@@ -2049,7 +2151,7 @@ async function saveLiveDictationDraft() {
   try {
     const saved = await saveDocumentRecord(
       "Transcript",
-      `Proceedings Record — ${$("meta-case-number").value.trim() || formatTodayIndia()}`,
+      `Proceedings Record — ${$("meta-case-number").value.trim() || $("meta-hearing-date").value.trim() || "Undated"}`,
       text,
       text,
       "Draft",
@@ -2077,7 +2179,7 @@ async function saveTranscriptDocument() {
   try {
     const saved = await saveDocumentRecord(
       "Transcript",
-      `${label} — ${$("meta-case-number").value.trim() || formatTodayIndia()}`,
+      `${label} — ${$("meta-case-number").value.trim() || $("meta-hearing-date").value.trim() || "Undated"}`,
       $("transcript-raw-input").value,
       txt,
       "Proofread",
@@ -2092,13 +2194,13 @@ async function saveTranscriptDocument() {
 async function saveOrderDocument() {
   const txt = $("order-formatted-output").value;
   if (!txt.trim()) {
-    showToast("Please click Prepare Finished Paper first.", true);
+    showToast("Please click Prepare draft first.", true);
     return;
   }
   try {
     const saved = await saveDocumentRecord(
       state.orderDocType,
-      `${state.orderDocType} — ${$("meta-case-number").value.trim() || formatTodayIndia()}`,
+      `${state.orderDocType} — ${$("meta-case-number").value.trim() || $("meta-hearing-date").value.trim() || "Undated"}`,
       $("order-dictation-input").value,
       txt,
       $("order-status-select").value,
@@ -2112,8 +2214,53 @@ async function saveOrderDocument() {
 
 /* ---------- Wire Up Events ---------- */
 function bindEvents() {
+  $("restore-register").onclick = async () => {
+    const backup = $("case-backup").value;
+    if (!backup || !confirm("Restore " + backup + " as the working case register?")) return;
+    try {
+      await apiJson("/api/cases/restore", { method: "POST", body: JSON.stringify({ backup }) });
+      await loadCases();
+      showToast("Case register restored.");
+    } catch (err) { showToast(err.message, true); }
+  };
+  $("use-today").onclick = () => { $("meta-hearing-date").value = formatTodayIndia(); };
+  $("local-only").onchange = async (event) => {
+    const toggle = event.target;
+    toggle.disabled = true;
+    stopDictation();
+    try {
+      state.settings = await apiJson("/api/settings", {
+        method: "POST", body: JSON.stringify({ local_only: toggle.checked }),
+      });
+      localStorage.setItem("steno_privacy_changed", String(Date.now()));
+      await loadSettings();
+    } catch (err) {
+      toggle.checked = Boolean(state.settings?.local_only);
+      showToast(err.message, true);
+    } finally {
+      toggle.disabled = false;
+    }
+  };
+  window.addEventListener("storage", async (event) => {
+    if (event.key === "steno_privacy_changed") {
+      stopDictation();
+      try { await loadSettings(); } catch (err) { showToast(err.message, true); }
+    }
+  });
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    btn.addEventListener("keydown", (event) => {
+      const tabs = Array.from(btn.parentElement.querySelectorAll(".tab-btn"));
+      const index = tabs.indexOf(btn);
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+      if (!step && event.key !== "Home" && event.key !== "End") return;
+      event.preventDefault();
+      let next = (index + (step || 0) + tabs.length) % tabs.length;
+      if (event.key === "Home") next = 0;
+      if (event.key === "End") next = tabs.length - 1;
+      switchTab(tabs[next].dataset.tab);
+      tabs[next].focus();
+    });
   });
 
   $("btn-font-toggle").addEventListener("click", toggleFontSize);
@@ -2149,13 +2296,11 @@ function bindEvents() {
 
   // Tab 1: Judge's Dictation Controls & Audio Upload
   document.querySelectorAll("[data-doc-type]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.orderDocType = btn.dataset.docType;
-      document.querySelectorAll("[data-doc-type]").forEach((b) =>
-        b.classList.toggle("active", b === btn)
-      );
-    });
+    btn.addEventListener("click", () => selectOrderType(btn));
   });
+  for (const id of ["dictation-language-select", "translate-to-select", "voice-engine-select"]) {
+    $(id).addEventListener("change", updateVoiceSummary);
+  }
 
   document.querySelectorAll("[data-order-stamp]").forEach((btn) => {
     btn.addEventListener("click", () =>
@@ -2170,8 +2315,11 @@ function bindEvents() {
       "Heard Ld. counsel for petitioner and Ld. counsel for respondent. Perused the affidavit filed in I.A. No. 2 of 2026 u/o 6 rule 17 CPC. " +
       "No serious prejudice will be caused if amendment is permitted. Accordingly, I.A. is allowed subject to payment of costs of Rs. 500 to respondent. " +
       "Post the suit on 18.12.2026 for filing amended plaint.";
+    if ($("order-dictation-input").value.trim() && !confirm("Replace the current notes with the practice dictation?")) return;
+    switchTab("orders");
     setEditorValue("order-dictation-input", sample, { recordUndo: true });
-    showToast("Sample Judge dictation loaded! Click 'Prepare Finished Paper'.");
+    $("order-dictation-input").focus();
+    showToast("Sample Judge dictation loaded! Click 'Prepare draft'.");
   });
 
   $("btn-order-input-undo").addEventListener("click", () => undoEditor("order-dictation-input"));
@@ -2318,6 +2466,17 @@ function bindEvents() {
   });
 
   // Print buttons
+  let reviewWasClosed = false;
+  window.addEventListener("beforeprint", () => {
+    if ($("tab-orders").classList.contains("active") && !$("order-review").open) {
+      reviewWasClosed = true;
+      $("order-review").open = true;
+    }
+  });
+  window.addEventListener("afterprint", () => {
+    if (reviewWasClosed) $("order-review").open = false;
+    reviewWasClosed = false;
+  });
   document.querySelectorAll(".btn-print-page").forEach((btn) => {
     btn.addEventListener("click", () => window.print());
   });
@@ -2405,6 +2564,9 @@ function bindEvents() {
 }
 
 async function init() {
+  const today = new Date();
+  $("desk-date").dateTime = formatTodayIso();
+  $("desk-date").textContent = today.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   if (localStorage.getItem("steno_font_large") === "0") {
     document.body.classList.remove("font-large");
     $("font-size-label").textContent = "Normal";

@@ -67,7 +67,7 @@ class CourtStenographerTests(unittest.TestCase):
     def test_cases_and_documents_crud(self) -> None:
         res_list = self.client.get("/api/cases")
         self.assertEqual(res_list.status_code, 200)
-        self.assertEqual(len(res_list.json()["cases"]), 1)
+        self.assertEqual(res_list.json()["cases"], [])
 
         res_add = self.client.post(
             "/api/cases",
@@ -125,8 +125,9 @@ class CourtStenographerTests(unittest.TestCase):
         self.assertEqual(r_tr.status_code, 200)
         tr_text = r_tr.json()["formatted_text"]
         self.assertIn("DEPOSITION OF WITNESS", tr_text)
-        self.assertIn("R.O. & A.C.", tr_text)
-        self.assertIn("under Section 138", tr_text)
+        self.assertNotIn("R.O. & A.C.", tr_text)
+        self.assertNotIn("Sworn on oath", tr_text)
+        self.assertIn("u/s 138", tr_text)
 
         r_ord = self.client.post(
             "/api/draft-document",
@@ -246,7 +247,7 @@ class CourtStenographerTests(unittest.TestCase):
             },
         )
         self.assertEqual(r_tr.status_code, 200)
-        self.assertIn("certified copy", r_tr.json()["formatted_text"])
+        self.assertIn("c/c", r_tr.json()["formatted_text"])
 
         r_ord = self.client.post(
             "/api/draft-document",
@@ -577,7 +578,7 @@ class CourtStenographerTests(unittest.TestCase):
         fmt = proc["formatted_text"]
         self.assertIn("RECORD OF COURT PROCEEDINGS", fmt)
         self.assertIn("JUDGE: Call the witness [witness sworn in].", fmt)
-        self.assertIn("COUNSEL FOR PETITIONER: q: Did you sign Ex. P-1 under Section 138 NI Act?", fmt)
+        self.assertIn("COUNSEL FOR PETITIONER: q: Did you sign Ex. P-1 u/s 138 NI Act?", fmt)
         self.assertIn("WITNESS: a: Yes, on [unclear: 14.03.2021?] [inaudible] [confirm].", fmt)
         self.assertTrue(fmt.endswith("-- End of record --"))
         self.assertTrue(proc["changes_made"])
@@ -658,7 +659,7 @@ class CourtStenographerTests(unittest.TestCase):
             sys_prompt_te = str(captured_calls[-1]["system_instruction"])
             self.assertIn("Telugu (Telugu script)", sys_prompt_te)
             self.assertIn("--- TRANSLATION (English) ---", sys_prompt_te)
-            self.assertEqual(res_te_tr["please_confirm"], ["[____: date]"])
+            self.assertIn("[____: Hearing date]", res_te_tr["please_confirm"])
 
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp_audio:
                 tmp_audio.write(b"RIFF0000WAVE")
@@ -673,6 +674,61 @@ class CourtStenographerTests(unittest.TestCase):
                 self.assertEqual(te_cfg["language_codes"], ["te-IN"])
             finally:
                 tmp_audio_path.unlink(missing_ok=True)
+
+    def test_register_recovery(self) -> None:
+        case = storage.save_case({"case_number": "Recovery fixture"})
+        backup = storage.case_backups()[0]
+        for damaged in (b"{", b"{}", b"[null]", b"\\xff"):
+            storage.CASES_FILE.write_bytes(damaged)
+            response = self.client.post("/api/cases", json={"case_number": "Other"})
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(storage.CASES_FILE.read_bytes(), damaged)
+        restored = self.client.post("/api/cases/restore", json={"backup": backup.name})
+        self.assertEqual(restored.status_code, 200)
+        self.assertEqual(self.client.post("/api/cases/restore", json={"backup": backup.name}).status_code, 409)
+        self.assertEqual(storage.list_cases(), [case])
+        self.assertEqual(next(storage.DATA_DIR.glob("cases-before-restore-*")).read_bytes(), damaged)
+
+    def test_private_processing_and_verbatim_record(self) -> None:
+        self.client.post("/api/settings", json={"gemini_api_key": "test-key", "local_only": True})
+        with mock.patch.object(gemini_service.genai, "Client") as cloud:
+            for endpoint in ("settings/test-key", "transcribe-audio"):
+                self.assertEqual(self.client.post("/api/" + endpoint, json={}).status_code, 403)
+            with self.client.websocket_connect("/ws/live-transcribe") as socket:
+                socket.send_json({"type": "init"})
+                self.assertEqual(socket.receive()["code"], 1008)
+            raw = "WITNESS: The page says u/s."
+            for style in ("proofread", "proceedings", "deposition"):
+                result = self.client.post("/api/format-transcript", json={
+                    "raw_text": raw, "transcript_style": style,
+                }).json()
+                self.assertTrue(result["ok"])
+                if style != "proofread":
+                    self.assertIn(raw, result["formatted_text"])
+            draft = self.client.post("/api/draft-document", json={"dictated_text": "Heard."}).json()
+            self.assertIn("Dated: [____: Hearing date]", draft["draft_text"])
+            self.assertIn("[____: Hearing date]", draft["please_confirm"])
+            self.assertEqual(storage.save_document({})["hearing_date"], "")
+            cloud.assert_not_called()
+            storage.update_settings({"local_only": False})
+            record = self.client.post("/api/format-transcript", json={"raw_text": raw}).json()
+            self.assertIn(raw, record["formatted_text"])
+            cloud.assert_not_called()
+
+    def test_unicode_export_revisions(self) -> None:
+        from urllib.parse import unquote
+
+        for title in ("आदेश", "ఉత్తర్వు"):
+            for revision in (1, 2):
+                result = self.client.post("/api/export-docx", json={
+                    "title": title, "content_text": str(revision),
+                })
+                self.assertEqual(result.status_code, 200)
+                name = f"{title}-r{revision}.docx"
+                self.assertIn(name, unquote(result.headers["content-disposition"]))
+            for revision in (1, 2):
+                doc = Document(storage.EXPORTS_DIR / f"{title}-r{revision}.docx")
+                self.assertEqual(doc.paragraphs[0].text, str(revision))
 
     def test_export_text_and_judge_first_docx_elements(self) -> None:
         r_empty = self.client.post("/api/export-text", json={"content_text": "   "})

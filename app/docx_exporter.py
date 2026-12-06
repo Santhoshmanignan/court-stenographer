@@ -385,6 +385,18 @@ def create_court_docx_bytes(
     exports_dir = getattr(storage, "EXPORTS_DIR", EXPORTS_DIR)
     exports_dir.mkdir(parents=True, exist_ok=True)
     stem = safe_filename(f"{case_number}_{title}" if case_number else title)
-    out_path = exports_dir / f"{stem}.docx"
-    out_path.write_bytes(docx_bytes)
-    return docx_bytes, out_path
+    revision = 1
+    while True:
+        out_path = exports_dir / f"{stem}-r{revision}.docx"
+        try:
+            stream = out_path.open("xb")
+        except FileExistsError:
+            revision += 1
+            continue
+        try:
+            with stream:
+                stream.write(docx_bytes)
+        except OSError:
+            out_path.unlink(missing_ok=True)
+            raise
+        return docx_bytes, out_path

@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 import uuid
+from tempfile import NamedTemporaryFile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -30,6 +32,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "stenographer_name": "",
     "default_capture_mode": "SMART",
     "default_language": "en-IN",
+    "local_only": False,
     "font_size_mode": "large",
     "custom_abbreviations": [],
 }
@@ -118,45 +121,15 @@ def normalize_chambers_notes(raw: Any) -> list[dict[str, str]]:
 
 
 def ensure_storage() -> None:
-    """Create local data directories and seed initial empty/sample files."""
+    """Create local directories and empty registers on first use."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
     if not SETTINGS_FILE.exists():
         _write_json(SETTINGS_FILE, DEFAULT_SETTINGS)
 
-    if not CASES_FILE.exists():
-        sample_cases = [
-            {
-                "id": "sample-case-001",
-                "case_number": "O.S. No. 104 / 2026",
-                "court_name": DEFAULT_SETTINGS["court_name"],
-                "court_level": "District & Sessions Court",
-                "petitioner": "Shri Ramesh Kumar",
-                "respondent": "Shri Suresh Nair",
-                "judge_name": DEFAULT_SETTINGS["judge_name"],
-                "stage": "For Plaintiff Evidence (PW-1 Cross-Examination)",
-                "next_hearing_date": datetime.now().strftime("%Y-%m-%d"),
-                "hearing_time": "10:30 AM",
-                "confidential": False,
-                "exhibits": [
-                    "Ex. P-1: Registered Sale Deed dated 14.03.2021",
-                    "Ex. P-2: Legal Notice dated 08.01.2026 with Postal Receipt",
-                ],
-                "file_index": [
-                    {"date": "10.01.2026", "description": "Plaint with List of Documents", "pages": "1-18"},
-                    {"date": "04.02.2026", "description": "Written Statement of Defendant", "pages": "19-28"},
-                ],
-                "chambers_notes": [
-                    {"date": "08.01.2026", "note": "Verify original postal receipt on Ex. P-2 during cross-examination."}
-                ],
-                "notes": "Sample practice case. You can edit or delete this anytime.",
-                "is_sample": True,
-                "created_at": _now_iso(),
-                "updated_at": _now_iso(),
-            }
-        ]
-        _write_json(CASES_FILE, sample_cases)
+    if not CASES_FILE.exists() and not case_backups():
+        _write_json(CASES_FILE, [])
 
     if not DOCUMENTS_FILE.exists():
         _write_json(DOCUMENTS_FILE, [])
@@ -166,19 +139,71 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
+class RegisterError(RuntimeError):
+    def __init__(self, message: str):
+        super().__init__(message + " Case writes are paused. Open Case Files to recover a local backup.")
+
+
+def case_backups() -> list[Path]:
+    return sorted((DATA_DIR / "backups").glob("cases-*.json"), reverse=True)
+
+
+def _case_rows(path: Path) -> list[dict[str, Any]]:
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(rows, list) or any(
+            not isinstance(row, dict) or not isinstance(row.get("id"), str) for row in rows
+        ):
+            raise ValueError("Invalid case register")
+        return rows
+    except (ValueError, OSError) as exc:
+        raise RegisterError("The case register could not be read.") from exc
+
+
 def _read_json(path: Path, default: Any) -> Any:
+    if path == CASES_FILE:
+        return _case_rows(path)
     if not path.exists():
         return default
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _atomic_write(path: Path, content: bytes) -> None:
+    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        temp_path = Path(tmp.name)
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return default
+        temp_path.write_bytes(content)
+        temp_path.replace(path)
+    finally:
+        temp_path.unlink(missing_ok=True)
+
+
+def _backup_cases(content: bytes) -> None:
+    directory = DATA_DIR / "backups"
+    directory.mkdir(exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    _atomic_write(directory / f"cases-{stamp}-{uuid.uuid4().hex[:8]}.json", content)
 
 
 def _write_json(path: Path, payload: Any) -> None:
-    tmp_path = path.with_suffix(path.suffix + ".tmp")
-    tmp_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    tmp_path.replace(path)
+    content = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+    if path == CASES_FILE and path.exists():
+        _case_rows(path)
+        if not case_backups():
+            _backup_cases(path.read_bytes())
+        _backup_cases(content)
+    _atomic_write(path, content)
+
+
+def restore_cases(backup_name: str) -> None:
+    backup = next((p for p in case_backups() if p.name == backup_name), None)
+    if backup is None:
+        raise ValueError("Choose a filename from --list-backups.")
+    _case_rows(backup)
+    if CASES_FILE.exists():
+        damaged = DATA_DIR / f"cases-before-restore-{uuid.uuid4().hex}.json"
+        _atomic_write(damaged, CASES_FILE.read_bytes())
+    _atomic_write(CASES_FILE, backup.read_bytes())
 
 
 def get_settings_raw() -> dict[str, Any]:
@@ -240,6 +265,9 @@ def update_settings(updates: dict[str, Any]) -> dict[str, Any]:
     for field in allowed_fields:
         if field in updates and updates[field] is not None:
             current[field] = str(updates[field]).strip()
+
+    if isinstance(updates.get("local_only"), bool):
+        current["local_only"] = updates["local_only"]
 
     if "custom_abbreviations" in updates and updates["custom_abbreviations"] is not None:
         current["custom_abbreviations"] = normalize_custom_abbreviations(
@@ -421,7 +449,7 @@ def save_document(payload: dict[str, Any]) -> dict[str, Any]:
         "petitioner": str(payload.get("petitioner") or "").strip(),
         "respondent": str(payload.get("respondent") or "").strip(),
         "judge_name": str(payload.get("judge_name") or "").strip(),
-        "hearing_date": str(payload.get("hearing_date") or datetime.now().strftime("%d.%m.%Y")).strip(),
+        "hearing_date": str(payload.get("hearing_date") or "").strip(),
         "status": str(payload.get("status") or "Draft").strip(),
         "confidential": bool(payload.get("confidential", False)),
         "raw_text": str(payload.get("raw_text") or ""),
@@ -447,5 +475,30 @@ def delete_document(doc_id: str) -> bool:
 
 
 def safe_filename(name: str, default: str = "court_document") -> str:
-    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", (name or "").strip()).strip("._")
-    return cleaned[:80] or default
+    normalized = unicodedata.normalize("NFC", name or "")
+    chars = (c if c.isalnum() or unicodedata.category(c).startswith("M") or c in "._-"
+             else "_" for c in normalized)
+    cleaned = re.sub("_+", "_", "".join(chars)).strip("._")[:80].rstrip(".")
+    if cleaned.split(".")[0].upper() in {"CON", "PRN", "AUX", "NUL",
+                                           *(f"COM{i}" for i in range(1, 10)),
+                                           *(f"LPT{i}" for i in range(1, 10))}:
+        cleaned = "_" + cleaned
+    return cleaned or default
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Recover a local case register with the app closed.")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--list-backups", action="store_true")
+    action.add_argument("--restore", metavar="BACKUP_FILENAME")
+    args = parser.parse_args()
+    if args.list_backups:
+        backups = case_backups()
+        print("\n".join(p.name for p in backups) or "No case backups available.")
+        if backups:
+            print("Close the app and run python -m app.storage --restore BACKUP_FILENAME")
+    else:
+        restore_cases(args.restore)
+        print("Case register restored. Any previous register was preserved in data.")

@@ -8,9 +8,8 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body class="font-large">
-  <header class="topbar no-print">
-    <div class="topbar-inner">
-      <div class="brand">
+  <aside class="desk-sidebar no-print">
+    <div class="brand">
         <div class="brand-crest" aria-hidden="true">
           <svg class="icon icon-crest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3v18"/>
@@ -23,13 +22,40 @@
           </svg>
         </div>
         <div class="brand-titles">
-          <p class="masthead-eyebrow">CHAMBERS WORKSTATION &middot; INDIAN COURTS</p>
-          <h1>Court Stenographer Desk</h1>
-          <p class="subtitle">Personal Stenographer for the Hon'ble Judge — dictation, orders, proceedings &amp; chambers records</p>
+          <span class="desk-brand">Court Stenographer<br><i>Desk</i></span>
         </div>
       </div>
+  <nav class="main-tabs-shell no-print" aria-label="Stenographer Desk Navigation">
+    <div class="main-tabs" role="tablist" aria-label="Stenographer Tasks">
+      <button class="tab-btn active" data-tab="orders" role="tab" aria-selected="true" type="button">
+        <span class="tab-num" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-4 0h8"/></svg></span>
+        <span class="tab-text">Judge’s Dictation</span>
+      </button>
+      <button class="tab-btn" data-tab="dictate" role="tab" aria-selected="false" type="button">
+        <span class="tab-num" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H9l-6 4V5Zm4 4h10M7 13h7"/></svg></span>
+        <span class="tab-text">Record of Proceedings</span>
+      </button>
+      <button class="tab-btn" data-tab="transcript" role="tab" aria-selected="false" type="button">
+        <span class="tab-num" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h5l12-12-5-5L4 15v5Zm10-15 5 5M13 20h8"/></svg></span>
+        <span class="tab-text">Proofread &amp; Format</span>
+      </button>
+      <button class="tab-btn" data-tab="records" role="tab" aria-selected="false" type="button">
+        <span class="tab-num" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5h7l2 3h9v12H3V7Z"/></svg></span>
+        <span class="tab-text">Case Files &amp; Cause List</span>
+      </button>
+      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false" type="button">
+        <span class="tab-num" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </span>
+        <span class="tab-text">Settings &amp; Guide</span>
+      </button>
+    </div>
+  </nav>
 
-      <div class="topbar-actions">
+    <div class="topbar-actions">
         <button id="btn-font-toggle" class="btn btn-masthead" type="button" title="Switch between Normal and Large text">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="4 7 4 4 20 4 20 7"/>
@@ -39,10 +65,13 @@
           <span>Text: <span id="font-size-label">Large</span></span>
         </button>
         <button id="btn-ai-status" class="status-pill status-warn" type="button" title="Open Settings to configure Gemini AI">
-          Checking AI...
+          Checking voice settings…
         </button>
       </div>
-    </div>
+  </aside>
+  <header class="view-header no-print">
+    <h1 id="view-title">Judge’s Dictation</h1>
+    <time id="desk-date"></time>
   </header>
 
   <section class="case-bar no-print" aria-label="Active Case Details">
@@ -52,21 +81,21 @@
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>
           </svg>
-          <span>Active Case:</span>
+          <span>Active case</span>
         </label>
         <select id="active-case-select">
-          <option value="">-- Free Dictation (No Case Selected) --</option>
+          <option value="">Free dictation</option>
         </select>
       </div>
       <div class="case-summary-pills" id="active-case-summary">
-        <span class="pill-muted">Free Dictation — fill Court Header anytime</span>
+        <span class="pill-muted"></span>
       </div>
       <button id="btn-toggle-case-details" class="btn btn-outline btn-sm" type="button">
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M12 20h9"/>
           <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/>
         </svg>
-        <span>Edit Court Header</span>
+        <span>Court header</span>
       </button>
     </div>
 
@@ -80,10 +109,11 @@
           <span>Case Number</span>
           <input id="meta-case-number" type="text" placeholder="e.g. O.S. No. 104 / 2026" />
         </label>
-        <label class="field">
-          <span>Hearing Date</span>
+        <div class="field">
+          <label for="meta-hearing-date">Hearing Date</label>
           <input id="meta-hearing-date" type="text" placeholder="DD.MM.YYYY" />
-        </label>
+          <button id="use-today" type="button" class="btn btn-soft btn-sm">Use today’s date</button>
+        </div>
         <label class="field">
           <span>Petitioner / Plaintiff</span>
           <input id="meta-petitioner" type="text" placeholder="Name of Petitioner / Plaintiff" />
@@ -108,44 +138,26 @@
     </div>
   </section>
 
-  <nav class="main-tabs-shell no-print" aria-label="Stenographer Desk Navigation">
-    <div class="main-tabs" role="tablist" aria-label="Stenographer Tasks">
-      <button class="tab-btn active" data-tab="orders" role="tab" aria-selected="true" type="button">
-        <span class="tab-num">1</span>
-        <span class="tab-text">1. Judge's Dictation</span>
-      </button>
-      <button class="tab-btn" data-tab="dictate" role="tab" aria-selected="false" type="button">
-        <span class="tab-num">2</span>
-        <span class="tab-text">2. Record of Proceedings</span>
-      </button>
-      <button class="tab-btn" data-tab="transcript" role="tab" aria-selected="false" type="button">
-        <span class="tab-num">3</span>
-        <span class="tab-text">3. Proofread &amp; Format</span>
-      </button>
-      <button class="tab-btn" data-tab="records" role="tab" aria-selected="false" type="button">
-        <span class="tab-num">4</span>
-        <span class="tab-text">4. Case Files &amp; Cause List</span>
-      </button>
-      <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false" type="button">
-        <span class="tab-num" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
-          </svg>
-        </span>
-        <span class="tab-text">5. Settings &amp; Guide</span>
-      </button>
-    </div>
-  </nav>
-
   <div id="toast-banner" class="toast hidden no-print" role="status" aria-live="polite"></div>
 
   <main class="workspace">
     <!-- TAB 1: JUDGE'S DICTATION (DEFAULT HOME WORKSPACE) -->
     <section id="tab-orders" class="tab-panel active">
+      <div class="paper-picker no-print">
+        <span id="paper-kind-label">Court paper</span>
+        <div class="doc-type-pills" role="group" aria-labelledby="paper-kind-label">
+            <button class="pill-choice active" data-doc-type="ORDER" aria-pressed="true" type="button">Order</button>
+            <button class="pill-choice" data-doc-type="INTERIM ORDER" aria-pressed="false" type="button">Interim order</button>
+            <button class="pill-choice" data-doc-type="JUDGMENT" aria-pressed="false" type="button">Judgment</button>
+            <button class="pill-choice" data-doc-type="NOTICE" aria-pressed="false" type="button">Notice</button>
+            <button class="pill-choice" data-doc-type="LETTER" aria-pressed="false" type="button">Letter</button>
+          </div>
+      </div>
+      <div class="order-capture">
       <div class="card hero-dictation-card no-print">
         <div class="dictation-controls-top">
           <div class="mic-cluster">
+            <div class="recorder-heading"><h2>Microphone</h2></div>
             <div class="mic-buttons-group">
               <button id="btn-order-mic" class="btn btn-mic" type="button">
                 <svg class="icon icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -157,7 +169,7 @@
                 <svg class="icon icon-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="6" y="6" width="12" height="12" rx="1.5"/>
                 </svg>
-                <span id="order-mic-label" class="btn-label">START MICROPHONE</span>
+                <span id="order-mic-label" class="btn-label">Start microphone</span>
               </button>
 
               <button id="btn-order-mic-pause" class="btn btn-outline btn-mic-pause hidden" type="button">
@@ -174,7 +186,7 @@
 
             <div class="mic-status-box">
               <div class="mic-status-header">
-                <div id="order-mic-status-text" class="mic-status-text">Ready. Click Start Microphone and dictate your Order, Judgment, Notice, or Letter.</div>
+                <div id="order-mic-status-text" class="mic-status-text">Ready to dictate</div>
                 <span id="order-mic-timer" class="mic-timer" aria-label="Dictation elapsed time">00:00</span>
               </div>
               <div class="volume-meter" aria-label="Judge Microphone Volume">
@@ -183,9 +195,11 @@
             </div>
           </div>
 
-          <div class="mode-cluster mode-cluster-grid">
+          <details class="order-voice-options">
+            <summary>Voice settings <span id="order-voice-summary"></span></summary>
+            <div class="mode-cluster mode-cluster-grid">
             <div class="field-inline">
-              <label for="dictation-language-select">Dictation Language:</label>
+              <label for="dictation-language-select">Language</label>
               <select id="dictation-language-select">
                 <option value="en-IN">English (India)</option>
                 <option value="hi-IN">Hindi (Devanagari)</option>
@@ -195,9 +209,9 @@
             </div>
 
             <div class="field-inline">
-              <label for="translate-to-select">Optional Translation:</label>
+              <label for="translate-to-select">Translation</label>
               <select id="translate-to-select">
-                <option value="">None (Keep spoken language)</option>
+                <option value="">None · Keep original</option>
                 <option value="English">Add Separate English Translation</option>
                 <option value="Hindi">Add Separate Hindi Translation</option>
                 <option value="Telugu">Add Separate Telugu Translation</option>
@@ -205,13 +219,14 @@
             </div>
 
             <div class="field-inline">
-              <label for="voice-engine-select">Voice Engine:</label>
+              <label for="voice-engine-select">Voice engine</label>
               <select id="voice-engine-select">
                 <option value="gemini">Gemini AI Live (Best Accuracy)</option>
                 <option value="browser">Free Browser Voice (No Key Needed)</option>
               </select>
             </div>
-          </div>
+            </div>
+          </details>
         </div>
 
         <div id="order-interim-preview" class="interim-preview hidden">
@@ -220,20 +235,11 @@
         </div>
       </div>
 
-      <div class="two-col-layout">
         <div class="card drafting-card no-print">
           <div class="card-header-row">
-            <h2>Step A: Judge's Dictation</h2>
+            <h2>Judge’s dictated notes</h2>
             <div class="small-actions">
-              <button id="btn-order-sample" class="btn btn-soft btn-sm" type="button">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
-                  <polyline points="14 2 14 8 20 8"/>
-                  <line x1="16" y1="13" x2="8" y2="13"/>
-                  <line x1="16" y1="17" x2="8" y2="17"/>
-                </svg>
-                <span>Sample Order</span>
-              </button>
+
               <button id="btn-order-input-undo" class="btn btn-soft btn-sm" type="button" title="Undo last edit in dictation box">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 7v6h6"/>
@@ -246,36 +252,23 @@
                   <polyline points="3 6 5 6 21 6"/>
                   <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
                 </svg>
-                <span>Clear Box</span>
+                <span>Clear notes</span>
               </button>
             </div>
           </div>
 
-          <div class="doc-type-pills" role="group" aria-label="Document Type">
-            <button class="pill-choice active" data-doc-type="ORDER" type="button">ORDER</button>
-            <button class="pill-choice" data-doc-type="INTERIM ORDER" type="button">INTERIM ORDER</button>
-            <button class="pill-choice" data-doc-type="JUDGMENT" type="button">JUDGMENT</button>
-            <button class="pill-choice" data-doc-type="NOTICE" type="button">NOTICE</button>
-            <button class="pill-choice" data-doc-type="LETTER" type="button">LETTER</button>
-          </div>
 
-          <div class="stamp-bar" aria-label="Quick Daily Order Stamps">
-            <span class="bar-label">Quick Order Stamps:</span>
-            <button class="chip-btn" data-order-stamp="Heard learned counsel on both sides. Matter adjourned by consent to [____: next date]." type="button">Adjourned by consent</button>
-            <button class="chip-btn" data-order-stamp="Issue notice to the Respondent returnable by [____: date]." type="button">Notice ordered returnable</button>
-            <button class="chip-btn" data-order-stamp="Interlocutory Application is allowed subject to costs of Rs. [____: amount]." type="button">I.A. allowed with costs</button>
-            <button class="chip-btn" data-order-stamp="PW-1 examined in chief and Ex. P-1 marked. Cross-examination deferred at request of Learned Counsel for Respondent." type="button">PW-1 chief recorded, deferred for cross</button>
-            <button class="chip-btn" data-order-stamp="Called absent. Issue fresh notice and await service report by [____: date]." type="button">Await service / fresh notice</button>
-          </div>
 
-          <textarea
+
+
+          <textarea aria-label="Dictation notes"
             id="order-dictation-input"
             class="big-textarea drafting-textarea"
             rows="10"
-            placeholder="Speak or type what you want the court paper to say — for example: 'Heard learned counsel for both sides. IA 2 of 2026 u/o 6 rule 17 CPC is allowed subject to costs of Rs. 500. Post on 18.12.2026 for filing amended plaint.'"
+            placeholder="Begin typing here, or start the microphone to dictate…"
           ></textarea>
 
-          <div class="action-bar">
+          <div class="action-bar"><span id="dictated-word-count">0 words</span>
             <button id="btn-draft-order" class="btn btn-primary btn-lg" type="button">
               <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v18"/>
@@ -283,13 +276,23 @@
                 <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7Z"/>
                 <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7Z"/>
               </svg>
-              <span class="btn-label">Prepare Finished Paper</span>
+              <span class="btn-label">Prepare draft</span>
             </button>
           </div>
 
+          <details class="stamp-disclosure"><summary>Quick order stamps</summary>
+          <div class="stamp-bar" aria-label="Quick Daily Order Stamps">
+            <button class="chip-btn" data-order-stamp="Heard learned counsel on both sides. Matter adjourned by consent to [____: next date]." type="button">Adjourned by consent</button>
+            <button class="chip-btn" data-order-stamp="Issue notice to the Respondent returnable by [____: date]." type="button">Notice ordered returnable</button>
+            <button class="chip-btn" data-order-stamp="Interlocutory Application is allowed subject to costs of Rs. [____: amount]." type="button">I.A. allowed with costs</button>
+            <button class="chip-btn" data-order-stamp="PW-1 examined in chief and Ex. P-1 marked. Cross-examination deferred at request of Learned Counsel for Respondent." type="button">PW-1 chief recorded, deferred for cross</button>
+            <button class="chip-btn" data-order-stamp="Called absent. Issue fresh notice and await service report by [____: date]." type="button">Await service / fresh notice</button>
+          </div>
+
+          </details>
+          <details class="order-audio-tools"><summary>Transcribe a recording</summary>
           <div class="upload-subbox">
             <div class="upload-subbox-head">
-              <h3>Recorded Voice Note / Hearing Audio (Optional)</h3>
               <p class="helper-text">Upload an MP3, WAV, or M4A audio file to transcribe into the active sheet and review playback.</p>
             </div>
             <div class="upload-controls">
@@ -317,11 +320,14 @@
               </div>
             </div>
           </div>
+          </details>
         </div>
 
-        <div class="card official-sheet-card">
+      </div>
+      <details id="order-review" class="card official-sheet-card">
+        <summary class="order-review-heading no-print"><span>Review court paper</span><span id="order-review-state">No draft prepared</span></summary>
           <div class="card-header-row no-print">
-            <h2>Step B: Finished Court Paper</h2>
+
             <div class="status-group">
               <span id="order-verify-pill" class="verify-pill">0 checks needed</span>
               <div class="field-inline">
@@ -334,6 +340,13 @@
                 </select>
               </div>
             </div>
+          </div>
+
+          <div id="order-confirm-panel" class="review-box confirm-box hidden no-print" role="region" aria-label="Items to Confirm">
+            <div class="review-box-header">
+              <h3>Please confirm</h3>
+            </div>
+            <ul id="order-confirm-list" class="review-list"></ul>
           </div>
 
           <div class="paper-folio">
@@ -367,19 +380,14 @@
             </div>
 
             <textarea
-              id="order-formatted-output"
+              aria-label="Court paper draft" id="order-formatted-output"
               class="big-textarea official-paper"
               rows="14"
-              placeholder="Your formal ORDER, INTERIM ORDER, JUDGMENT, NOTICE, or LETTER ready for Sd/- signature will appear here..."
+              placeholder="Prepare a draft from your dictation, or type the court paper here."
             ></textarea>
           </div>
 
-          <div id="order-confirm-panel" class="review-box confirm-box hidden no-print" role="region" aria-label="Items to Confirm">
-            <div class="review-box-header">
-              <h3>Please Confirm (Missing or Unclear Details)</h3>
-            </div>
-            <ul id="order-confirm-list" class="review-list"></ul>
-          </div>
+
 
           <div class="action-bar no-print">
             <button id="btn-save-order" class="btn btn-primary" type="button">
@@ -423,8 +431,7 @@
               <span>Copy</span>
             </button>
           </div>
-        </div>
-      </div>
+      </details>
     </section>
 
     <!-- TAB 2: RECORD OF PROCEEDINGS (VERBATIM COURTROOM HEARINGS & TESTIMONY) -->
@@ -432,6 +439,7 @@
       <div class="card hero-dictation-card no-print">
         <div class="dictation-controls-top">
           <div class="mic-cluster">
+            <div class="recorder-heading"><h2>Proceedings recorder</h2></div>
             <div class="mic-buttons-group">
               <button id="btn-mic-toggle" class="btn btn-mic" type="button">
                 <svg class="icon icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -443,7 +451,7 @@
                 <svg class="icon icon-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="6" y="6" width="12" height="12" rx="1.5"/>
                 </svg>
-                <span id="mic-btn-label">START MICROPHONE</span>
+                <span id="mic-btn-label">Start microphone</span>
               </button>
 
               <button id="btn-mic-pause" class="btn btn-outline btn-mic-pause hidden" type="button">
@@ -460,7 +468,7 @@
 
             <div class="mic-status-box">
               <div class="mic-status-header">
-                <div id="mic-status-text" class="mic-status-text">Ready. Click Start Microphone to record courtroom proceedings verbatim.</div>
+                <div id="mic-status-text" class="mic-status-text">Ready to record</div>
                 <span id="mic-timer" class="mic-timer" aria-label="Recording elapsed time">00:00</span>
               </div>
               <div class="volume-meter" aria-label="Proceedings Microphone Volume">
@@ -622,7 +630,7 @@
               <path d="M5 7l-2.5 6a3 3 0 0 0 5 0L5 7Z"/>
               <path d="M19 7l-2.5 6a3 3 0 0 0 5 0L19 7Z"/>
             </svg>
-            <span>Send to Judge's Dictation</span>
+            <span>Send to Judge’s Dictation</span>
           </button>
           <button id="btn-dictate-save" class="btn btn-outline" type="button">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -684,7 +692,7 @@
             <select id="transcript-style-select">
               <option value="proofread">Proofread &amp; Check Only (Keep Meaning Intact)</option>
               <option value="proceedings">Official Record of Proceedings (-- End of record --)</option>
-              <option value="deposition">Witness Deposition (R.O. &amp; A.C.)</option>
+              <option value="deposition">Witness Deposition</option>
             </select>
           </label>
 
@@ -841,6 +849,15 @@
           </div>
           <p class="helper-text">All case files stay private on this computer. Click <strong>Start Dictation</strong> on any case to load its court header automatically.</p>
 
+          <div id="case-recovery" class="hidden" role="alert">
+            <p id="case-recovery-message"></p>
+            <label>Dated backup <select id="case-backup"></select></label>
+            <button type="button" id="restore-register" class="btn btn-outline">Restore selected backup</button>
+          </div>
+          <details>
+            <summary>View a sample case</summary>
+            <p>Practice example · O.S. No. 104 / 2026 · Plaintiff evidence · Ex. P-1, registered sale deed. This example is kept outside the working cause list.</p>
+          </details>
           <div class="filter-toolbar">
             <div class="search-wrap">
               <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -977,12 +994,16 @@
             <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
           </svg>
           <div>
-            <strong>Confidentiality &amp; Audio Privacy Notice:</strong> All case files, orders, and records are saved locally on this computer. When Gemini AI Live or AI Proofreading is active, audio or text is processed using your personal Google Gemini API key. For sensitive in-camera matters, verify your court's AI privacy rules or switch Voice Engine to <strong>Free Browser Voice</strong> / offline mode.
+            Gemini sends selected text or audio to Google. Browser voice may also use an online service. Local only keeps new dictation and document processing on this PC.
           </div>
         </div>
         <button id="btn-dismiss-privacy-notice" class="btn btn-soft btn-sm" type="button">Dismiss</button>
       </div>
 
+      <div class="card">
+        <label><input type="checkbox" id="local-only"> Local only</label>
+        <p class="helper-text">Changes take effect immediately. Microphone dictation requires an installed on-device language. Typing and local formatting are always available.</p>
+      </div>
       <div class="two-col-layout">
         <div class="col-stack">
           <div class="card">
@@ -1140,7 +1161,16 @@
               <span class="guide-badge">Step 1</span>
               <div>
                 <strong>Dictate Orders, Judgments, Notices &amp; Letters (Tab 1)</strong>
-                <p>Select your case from the top bar, choose <em>ORDER</em>, <em>INTERIM ORDER</em>, <em>JUDGMENT</em>, <em>NOTICE</em>, or <em>LETTER</em>, and speak into <strong>START MICROPHONE</strong> (in English, Hindi, or Telugu). Click <strong>Prepare Finished Paper</strong> to generate the formal court sheet with <code>Sd/-</code> and check any <code>[____]</code> items in <strong>Please Confirm</strong>.</p>
+                <p>Select your case from the top bar, choose <em>ORDER</em>, <em>INTERIM ORDER</em>, <em>JUDGMENT</em>, <em>NOTICE</em>, or <em>LETTER</em>, and speak into <strong>Start microphone</strong> (in English, Hindi, or Telugu). Click <strong>Prepare draft</strong> to generate the formal court sheet with <code>Sd/-</code> and check any <code>[____]</code> items in <strong>Please Confirm</strong>.</p>
+              <button id="btn-order-sample" class="btn btn-soft btn-sm" type="button">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <line x1="16" y1="13" x2="8" y2="13"/>
+                  <line x1="16" y1="17" x2="8" y2="17"/>
+                </svg>
+                <span>Try sample dictation</span>
+              </button>
               </div>
             </div>
             <div class="guide-step">
