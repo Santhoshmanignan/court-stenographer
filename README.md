@@ -12,8 +12,8 @@ A simple, big-button **Personal Stenographer for an Hon'ble Judge in India** —
    - Download from [python.org/downloads](https://www.python.org/downloads/) (tick **"Add Python to PATH"** during install).
 2. **Download or Clone this Project:**
    ```powershell
-   git clone <YOUR_GITHUB_REPO_URL>
-   cd stenographer
+   git clone https://github.com/Santhoshmanignan/court-stenographer.git
+   cd court-stenographer
    ```
    *(Or click **Code -> Download ZIP** on GitHub and extract it.)*
 3. **Install Dependencies (one-time):**
@@ -36,8 +36,8 @@ A simple, big-button **Personal Stenographer for an Hon'ble Judge in India** —
    ```
 2. **Clone this Project & Create a Virtual Environment:**
    ```bash
-   git clone <YOUR_GITHUB_REPO_URL>
-   cd stenographer
+   git clone https://github.com/Santhoshmanignan/court-stenographer.git
+   cd court-stenographer
    python3 -m venv .venv
    source .venv/bin/activate
    pip install -r requirements.txt
