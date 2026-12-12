@@ -19,25 +19,21 @@ const EDITORS = {
     statsId: null,
     undoBtnId: "btn-order-input-undo",
     verifyPillId: null,
-    storageKey: "steno_draft_order",
   },
   "order-formatted-output": {
     statsId: "order-stats",
     undoBtnId: "btn-order-undo",
     verifyPillId: "order-verify-pill",
-    storageKey: null,
   },
   "dictation-textarea": {
     statsId: "dictation-stats",
     undoBtnId: "btn-dictate-undo",
     verifyPillId: null,
-    storageKey: "steno_draft_dictation",
   },
   "transcript-formatted-output": {
     statsId: "transcript-stats",
     undoBtnId: "btn-transcript-undo",
     verifyPillId: "transcript-verify-pill",
-    storageKey: null,
   },
 };
 
@@ -85,6 +81,9 @@ const state = {
   orderDocType: "ORDER",
   orderReviewNotes: [],
   isRecording: false,
+  finishingMic: false,
+  finishTimer: null,
+  receivedWords: false,
   isPaused: false,
   recEngineActive: "", // "gemini" | "browser" | ""
   activeTarget: "order", // "order" | "dictation"
@@ -141,6 +140,7 @@ async function apiJson(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && url !== "/api/access") location.reload();
     const error = new Error(data.error || data.message || `Request failed (${res.status})`);
     error.backups = data.backups;
     throw error;
@@ -232,14 +232,10 @@ function refreshEditorMetrics(editorId) {
   if (!ta) return;
 
   const val = ta.value || "";
-  if (cfg.storageKey) {
-    if (val) {
-      localStorage.setItem(cfg.storageKey, val);
-    } else {
-      localStorage.removeItem(cfg.storageKey);
-    }
+  if (loaded) {
+    changed();
+    if (fields.slice(0,2).includes(editorId)) reviewChanges();
   }
-
   if (editorId === "order-dictation-input") {
     const words = computeTextStats(val).words;
     $("dictated-word-count").textContent = words + (words === 1 ? " word" : " words");
@@ -481,6 +477,7 @@ function showOrderReview(focus = false) {
 
 function selectOrderType(button) {
   state.orderDocType = button.dataset.docType;
+  changed();
   document.querySelectorAll("[data-doc-type]").forEach((choice) => {
     choice.classList.toggle("active", choice === button);
     choice.setAttribute("aria-pressed", String(choice === button));
@@ -596,7 +593,7 @@ function detectVoiceLangForText(text) {
 }
 
 function pickSpeechVoice(targetLang) {
-  const voices = window.speechSynthesis?.getVoices?.() || [];
+  const voices = (window.speechSynthesis?.getVoices?.() || []).filter(v => !state.settings?.local_only || v.localService);
   if (!voices.length) return null;
   const norm = String(targetLang || "en-IN").toLowerCase();
   const prefix = norm.split("-")[0];
@@ -680,6 +677,10 @@ function toggleReadAloud(btnId, textareaId) {
 
   const targetLang = detectVoiceLangForText(text);
   const preferredVoice = pickSpeechVoice(targetLang);
+  if (state.settings?.local_only && !preferredVoice) {
+    stopReadAloud();
+    return showToast("Install an on-device read-aloud voice first.",true);
+  }
   let idx = 0;
 
   const speakNext = () => {
@@ -752,7 +753,8 @@ function selectCaseById(caseId) {
   const summaryEl = $("active-case-summary");
 
   if (!c) {
-    summaryEl.innerHTML = ``;
+    setHeader({});
+    summaryEl.innerHTML = "";
     return;
   }
 
@@ -1060,6 +1062,7 @@ function updateMicUI(recording, statusMsg) {
     const interimBox = $(dom.interimBoxId);
 
     if (btn) btn.classList.toggle("recording", activeHere);
+    if (btn) btn.disabled = state.finishingMic;
     if (label) label.textContent = activeHere ? "Stop microphone" : "Start microphone";
     if (pauseBtn) {
       pauseBtn.classList.toggle("hidden", !activeHere);
@@ -1109,12 +1112,13 @@ function downsampleToInt16(floatSamples, inputRate, targetRate = 16000) {
 }
 
 async function startDictation(target = "order") {
+  if (state.finishingMic || switching || !loaded || state.micStarting) return;
   if (state.isRecording) {
-    const sameTarget = state.activeTarget === target;
-    stopDictation();
-    if (sameTarget) return;
+    finishDictation();
+    return;
   }
 
+  state.micStarting = true;
   const session = ++state.micSession;
   try {
     const settings = await apiJson("/api/settings");
@@ -1123,14 +1127,17 @@ async function startDictation(target = "order") {
   } catch (err) {
     showToast("Could not verify privacy settings. Microphone remains off.", true);
     return;
-  }
+  } finally { state.micStarting = false; }
   state.activeTarget = target;
+  state.receivedWords = false;
+  state.retries = 0;
+  state.commandMode = target === "order" && $("commands").checked;
   state.isPaused = false;
   state.smartSnapshotTaken = false;
   const textarea = getTargetTextarea(target);
   state.smartPrefix = textarea ? textarea.value : "";
   const engine = state.settings.local_only ? "browser" : $("voice-engine-select").value;
-  const effectiveMode = target === "order" ? "SMART" : state.captureMode;
+  const effectiveMode = target === "order" ? "VERBATIM" : state.captureMode;
 
   if (engine === "gemini" && state.settings?.api_key_configured) {
     state.recEngineActive = "gemini";
@@ -1142,13 +1149,15 @@ async function startDictation(target = "order") {
     }
     state.recEngineActive = "browser";
     startMicTimer();
-    startBrowserSpeechMic();
+    state.micStarting = true;
+    try { await startBrowserSpeechMic(); } finally { state.micStarting = false; }
   }
 }
 
 async function startGeminiLiveMic(mode) {
   const session = state.micSession;
   const dom = getMicDom(state.activeTarget);
+  const textarea = getTargetTextarea();
   const lang = getDictationLanguage();
   try {
     updateMicUI(true, "Connecting microphone to Gemini AI...");
@@ -1165,6 +1174,7 @@ async function startGeminiLiveMic(mode) {
       return;
     }
     state.mediaStream = stream;
+    recordClip(stream);
 
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${location.host}/ws/live-transcribe`);
@@ -1181,56 +1191,64 @@ async function startGeminiLiveMic(mode) {
         })
       );
 
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
-      state.audioCtx = ctx;
-      const source = ctx.createMediaStreamSource(stream);
-      const processor = ctx.createScriptProcessor(4096, 1, 1);
-      state.processorNode = processor;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        state.audioCtx = ctx;
+        if (ctx.state === "suspended") await ctx.resume();
+        if (state.ws !== ws || state.finishingMic) return;
+        const source = ctx.createMediaStreamSource(stream);
+        const processor = ctx.createScriptProcessor(4096, 1, 1);
+        state.processorNode = processor;
 
-      state.lastSpeechMs = Date.now();
-      state.spokeSinceEnd = false;
+        state.lastSpeechMs = Date.now();
+        state.spokeSinceEnd = false;
 
-      processor.onaudioprocess = (ev) => {
-        if (
-          !state.isRecording ||
-          state.isPaused ||
-          !state.ws ||
-          state.ws !== ws ||
-          state.ws.readyState !== WebSocket.OPEN
-        ) {
-          return;
-        }
-        const input = ev.inputBuffer.getChannelData(0);
+        processor.onaudioprocess = (ev) => {
+          if (
+            !state.isRecording ||
+            state.finishingMic ||
+            state.isPaused ||
+            !state.ws ||
+            state.ws !== ws ||
+            state.ws.readyState !== WebSocket.OPEN
+          ) {
+            return;
+          }
+          const input = ev.inputBuffer.getChannelData(0);
+          meter(input);
 
-        let sumSq = 0;
-        for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
-        const rms = Math.sqrt(sumSq / input.length);
-        const pct = Math.min(100, Math.round(rms * 420));
-        const volEl = $(dom.volumeId);
-        if (volEl) volEl.style.width = `${pct}%`;
+          let sumSq = 0;
+          for (let i = 0; i < input.length; i++) sumSq += input[i] * input[i];
+          const rms = Math.sqrt(sumSq / input.length);
+          const pct = Math.min(100, Math.round(rms * 420));
+          const volEl = $(dom.volumeId);
+          if (volEl) volEl.style.width = `${pct}%`;
 
-        if (rms > 0.014) {
-          state.lastSpeechMs = Date.now();
-          state.spokeSinceEnd = true;
-        } else if (state.spokeSinceEnd && Date.now() - state.lastSpeechMs > 1200) {
-          state.spokeSinceEnd = false;
-          state.ws.send(JSON.stringify({ type: "audio_stream_end" }));
-        }
+          if (rms > 0.014) {
+            state.lastSpeechMs = Date.now();
+            state.spokeSinceEnd = true;
+          } else if (state.spokeSinceEnd && Date.now() - state.lastSpeechMs > 1200) {
+            state.spokeSinceEnd = false;
+            state.ws.send(JSON.stringify({ type: "audio_stream_end" }));
+          }
 
-        const pcm16 = downsampleToInt16(input, ctx.sampleRate, 16000);
-        state.ws.send(pcm16.buffer);
-      };
+          const pcm16 = downsampleToInt16(input, ctx.sampleRate, 16000);
+          state.ws.send(pcm16.buffer);
+        };
 
-      source.connect(processor);
-      processor.connect(ctx.destination);
+        source.connect(processor);
+        processor.connect(ctx.destination);
+      } catch (err) {
+        if (state.ws === ws && !state.finishingMic) stopDictation("Microphone audio could not start. " + err.message);
+      }
     };
 
     ws.onmessage = (event) => {
+      if (state.ws !== ws) return;
       const msg = JSON.parse(event.data);
-      const textarea = getTargetTextarea();
       if (msg.type === "ready") {
-        if (!state.isPaused) {
+        if (!state.isPaused && !state.finishingMic) {
           updateMicUI(
             true,
             `Listening (${msg.mode === "SMART" ? "Clean Dictation" : "Word-for-Word"}) — speak clearly.`
@@ -1245,18 +1263,22 @@ async function startGeminiLiveMic(mode) {
       } else if (msg.type === "final") {
         $(dom.interimBoxId)?.classList.add("hidden");
         const isSmart = msg.mode === "SMART";
-        appendDictatedText(textarea, msg.text, isSmart);
+        if (msg.text?.trim()) state.receivedWords = true;
+        if (!applyVoiceCommand(msg.text)) appendDictatedText(textarea, msg.text, isSmart);
+      } else if (msg.type === "done") {
+        stopDictation(finishedMicMessage());
       } else if (msg.type === "error") {
         showToast(msg.message || "Microphone error", true);
-        stopDictation();
+        if (/connect|network|timeout|temporar/i.test(msg.message) && !state.finishingMic && !state.isPaused) {
+          state.ws = null;
+          ws.close();
+          reconnectMic(mode);
+        } else stopDictation(msg.message || "The voice service reported an error.");
       }
     };
 
     ws.onerror = () => {
-      if (state.ws !== ws) return;
-      if (state.isPaused) return;
-      showToast("Lost live connection. Switching tip: check your internet or try Browser Voice.", true);
-      stopDictation();
+      if (state.ws === ws) showToast("Live connection interrupted.", true);
     };
 
     ws.onclose = () => {
@@ -1266,12 +1288,13 @@ async function startGeminiLiveMic(mode) {
         const statusEl = $(dom.statusId);
         if (statusEl) statusEl.textContent = "Paused (will reconnect on Resume).";
       } else if (state.isRecording) {
-        stopDictation();
+        reconnectMic(mode);
       }
     };
   } catch (err) {
+    if (session !== state.micSession) return;
     showToast(`Could not open microphone: ${err.message}. Please allow Microphone permission in your browser.`, true);
-    stopDictation();
+    stopDictation("Microphone unavailable. " + err.message);
   }
 }
 
@@ -1309,17 +1332,33 @@ async function startBrowserSpeechMic() {
   rec.lang = browserLang;
   rec.continuous = true;
   rec.interimResults = true;
+  if (state.activeTarget === "order" && $("keep-audio").checked && !state.mediaStream) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      if (session !== state.micSession) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      state.mediaStream = stream;
+      recordClip(stream);
+    } catch (error) {
+      stopDictation("Recording unavailable. " + error.message);
+      return;
+    }
+  }
   state.speechRec = rec;
 
   updateMicUI(true, `Listening with ${state.settings?.local_only ? "on-device voice" : "browser voice"} (${browserLang}) — speak clearly.`);
 
+  const textarea = getTargetTextarea();
   rec.onresult = (event) => {
-    const textarea = getTargetTextarea();
+    if (state.speechRec !== rec) return;
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const res = event.results[i];
       if (res.isFinal) {
-        appendDictatedText(textarea, res[0].transcript, false);
+        if (res[0].transcript.trim()) state.receivedWords = true;
+        if (!applyVoiceCommand(res[0].transcript)) appendDictatedText(textarea, res[0].transcript, false);
         $(dom.interimBoxId)?.classList.add("hidden");
       } else {
         interim += res[0].transcript;
@@ -1333,12 +1372,21 @@ async function startBrowserSpeechMic() {
   };
 
   rec.onerror = (ev) => {
-    if (ev.error !== "aborted" && ev.error !== "no-speech") {
-      showToast(`Microphone note: ${ev.error}`, true);
-    }
+    if (state.speechRec !== rec || ev.error === "no-speech") return;
+    const message = {
+      "not-allowed": "Microphone access was denied. Allow microphone access in your browser.",
+      "audio-capture": "No microphone input is available. Check your Windows input device.",
+      "network": "Browser speech recognition could not connect to its service.",
+    }[ev.error] || "Browser voice stopped: " + ev.error;
+    stopDictation(message);
   };
 
   rec.onend = () => {
+    if (state.speechRec !== rec) return;
+    if (state.finishingMic) {
+      stopDictation(finishedMicMessage());
+      return;
+    }
     if (state.isRecording && !state.isPaused && state.speechRec === rec) {
       try {
         rec.start();
@@ -1357,11 +1405,12 @@ async function startBrowserSpeechMic() {
 }
 
 async function togglePauseDictation() {
-  if (!state.isRecording) return;
+  if (!state.isRecording || state.finishingMic) return;
 
   if (!state.isPaused) {
     state.isPaused = true;
     pauseMicTimer();
+    if (state.clipRecorder?.state === "recording") state.clipRecorder.pause();
 
     if (state.recEngineActive === "gemini") {
       if (state.spokeSinceEnd && state.ws && state.ws.readyState === WebSocket.OPEN) {
@@ -1390,6 +1439,7 @@ async function togglePauseDictation() {
   } else {
     state.isPaused = false;
     resumeMicTimer();
+    if (state.clipRecorder?.state === "paused") state.clipRecorder.resume();
 
     if (state.recEngineActive === "gemini") {
       if (state.ws && state.ws.readyState === WebSocket.OPEN) {
@@ -1405,7 +1455,7 @@ async function togglePauseDictation() {
         }
         state.lastSpeechMs = Date.now();
         const modeLabel =
-          state.activeTarget === "order" || state.captureMode === "SMART"
+          state.activeTarget !== "order" && state.captureMode === "SMART"
             ? "Clean Dictation"
             : "Word-for-Word";
         updateMicUI(true, `Listening (${modeLabel}) — speak clearly.`);
@@ -1414,7 +1464,7 @@ async function togglePauseDictation() {
         const textarea = getTargetTextarea();
         state.smartPrefix = textarea ? textarea.value : "";
         state.smartSnapshotTaken = false;
-        const effectiveMode = state.activeTarget === "order" ? "SMART" : state.captureMode;
+        const effectiveMode = state.activeTarget === "order" ? "VERBATIM" : state.captureMode;
         await startGeminiLiveMic(effectiveMode);
       }
     } else if (state.recEngineActive === "browser") {
@@ -1441,6 +1491,20 @@ function cleanupAudioResources() {
       rec.stop();
     } catch (_e) {}
   }
+  releaseAudioHardware();
+  if (state.ws) {
+    const ws = state.ws;
+    state.ws = null;
+    try {
+      ws.close();
+    } catch (_e) {}
+  }
+}
+
+function releaseAudioHardware() {
+  if (state.clipRecorder && state.clipRecorder.state !== "inactive") state.clipRecorder.stop();
+  state.clipRecorder = null;
+  meter(new Float32Array(80));
   if (state.processorNode) {
     try {
       state.processorNode.disconnect();
@@ -1457,19 +1521,41 @@ function cleanupAudioResources() {
     state.mediaStream.getTracks().forEach((t) => t.stop());
     state.mediaStream = null;
   }
-  if (state.ws) {
-    const ws = state.ws;
-    state.ws = null;
-    try {
-      if (ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "stop" }));
-      }
-      ws.close();
-    } catch (_e) {}
+}
+
+function finishedMicMessage() {
+  return state.receivedWords ? "Dictation added. Review your notes." :
+    "No transcript received. Check the microphone input and voice settings, then try again.";
+}
+
+function finishDictation() {
+  const ws = state.ws;
+  const rec = state.speechRec;
+  if ((!ws || ws.readyState !== WebSocket.OPEN) && !rec) {
+    stopDictation("Stopped before the microphone was ready.");
+    return;
+  }
+  state.finishingMic = true;
+  pauseMicTimer();
+  releaseAudioHardware();
+  updateMicUI(true, "Finishing transcription…");
+  const dom = getMicDom();
+  $(dom.labelId).textContent = "Finishing…";
+  $(dom.pauseBtnId).classList.add("hidden");
+  state.finishTimer = setTimeout(() => stopDictation(
+    "Transcription timed out. Review any words already received."
+  ), 12000);
+  try {
+    if (rec) rec.stop();
+    else ws.send(JSON.stringify({ type: "stop" }));
+  } catch (err) {
+    stopDictation("Could not finish transcription. " + err.message);
   }
 }
 
-function stopDictation() {
+function stopDictation(message = "Microphone stopped.") {
+  clearTimeout(state.finishTimer);
+  state.finishingMic = false;
   state.micSession++;
   state.isRecording = false;
   state.isPaused = false;
@@ -1477,7 +1563,7 @@ function stopDictation() {
   state.smartSnapshotTaken = false;
   stopMicTimer();
   cleanupAudioResources();
-  updateMicUI(false, "Stopped. Ready whenever you want to continue.");
+  updateMicUI(false, message);
 }
 
 /* ---------- Text Insertion (Speaker Labels, Notations & Order Stamps) ---------- */
@@ -1648,6 +1734,8 @@ async function transcribeUploadedAudio() {
     return;
   }
 
+  if (!mayChangePaper()) return;
+  state.uploading = true;
   const btn = $("btn-transcribe-file");
   btn.disabled = true;
   setButtonLabel(btn, "Transcribing audio...");
@@ -1664,6 +1752,7 @@ async function transcribeUploadedAudio() {
     if (!res.ok || !data.ok) {
       throw new Error(data.error || "Could not transcribe audio file.");
     }
+    if (!data.text?.trim()) throw new Error("No speech was recognised in the recording.");
     const ta = $("order-dictation-input");
     const existing = ta.value.trim();
     const sep = existing ? "\n\n" : "";
@@ -1672,6 +1761,7 @@ async function transcribeUploadedAudio() {
   } catch (err) {
     showToast(err.message, true);
   } finally {
+    state.uploading = false;
     btn.disabled = Boolean(state.settings?.local_only);
     setButtonLabel(btn, "Transcribe Recording");
   }
@@ -1685,6 +1775,7 @@ async function runFormatTranscript() {
     return;
   }
 
+  if (!mayChangePaper()) return;
   const btn = $("btn-format-transcript");
   btn.disabled = true;
   setButtonLabel(btn, "Formatting record...");
@@ -1715,6 +1806,12 @@ async function runFormatTranscript() {
 
 /* ---------- Tab 1: Judge's Dictation -> Finished Court Paper ---------- */
 async function runDraftOrder() {
+  if (!mayChangePaper()) return;
+  const template = state.settings.templates?.[state.orderDocType] || {};
+  const closing = template.closing && confirm("Include this approved closing for this paper?\n" + template.closing)
+    ? template.closing : "";
+  const requestContext = JSON.stringify([getActiveMeta(),state.orderDocType]);
+  const previousPaper = $("order-formatted-output").value;
   const dictatedText = $("order-dictation-input").value.trim();
   if (!dictatedText) {
     showToast("Please speak or type your dictation points first.", true);
@@ -1731,11 +1828,19 @@ async function runDraftOrder() {
       body: JSON.stringify({
         doc_type: state.orderDocType,
         dictated_text: dictatedText,
-        meta: getActiveMeta(),
+        meta: {...getActiveMeta(), closing_line:closing, heading:template.heading, style:template.style},
         language_code: getDictationLanguage(),
         translate_to: getTranslateTo(),
       }),
     });
+    if (requestContext !== JSON.stringify([getActiveMeta(),state.orderDocType]) ||
+        $("order-dictation-input").value.trim() !== dictatedText || previousPaper !== $("order-formatted-output").value) {
+      return showToast("The paper changed during drafting. Review your notes and prepare it again.",true);
+    }
+    state.draftSource = $("order-dictation-input").value;
+    $("comparison").classList.toggle("comparing", !data.engine.startsWith("offline"));
+    $("compare-order").textContent = $("comparison").classList.contains("comparing") ? "Hide original" : "Compare with dictation";
+    state.paperEngine = data.engine;
     const markers = new Set(findVerifyMatches(data.draft_text).map((match) => match.text));
     state.orderReviewNotes = (data.please_confirm || []).filter((item) => !markers.has(item));
     setEditorValue("order-formatted-output", data.draft_text, { recordUndo: true });
@@ -1825,21 +1930,20 @@ async function downloadText(contentText, title, meta = getActiveMeta()) {
 
 async function saveDocumentRecord(docType, title, rawText, formattedText, status = "Draft", existingId = "") {
   const meta = getActiveMeta();
-  const res = await apiJson("/api/documents", {
-    method: "POST",
-    body: JSON.stringify({
-      id: existingId,
-      ...meta,
-      doc_type: docType,
-      title: title || `${docType} — ${meta.case_number || $("meta-hearing-date").value.trim() || "Undated"}`,
-      status,
-      raw_text: rawText,
-      formatted_text: formattedText,
-    }),
-  });
-  await loadDocuments();
-  showToast("Saved to Case Files!");
-  return res.document;
+  if (activeWrites || switching) throw new Error("A save is in progress.");
+  activeWrites++;
+  try {
+    const {document: saved} = await post("/api/documents", {
+      ...meta, id:existingId, revision:state.revisions[existingId], doc_type:docType, title,
+      raw_text:rawText, formatted_text:formattedText, status,
+      ...(docType === "Transcript" ? {} : {engine:state.paperEngine, review_notes:state.orderReviewNotes, source:state.draftSource}),
+    });
+    state.revisions[saved.id] = saved.revision;
+    await loadDocuments();
+    changed();
+    showToast("Saved to Case Files.");
+    return saved;
+  } finally { activeWrites--; }
 }
 
 /* ---------- Tab 4: Cases & Saved Documents (Search + Filter) ---------- */
@@ -1911,17 +2015,18 @@ function renderCasesList() {
         <button class="btn btn-danger btn-sm" data-act="del" type="button">Delete</button>
       </div>
     `;
-    item.querySelector('[data-act="use"]').onclick = () => {
-      selectCaseById(c.id);
+    item.querySelector('[data-act="use"]').onclick = async () => {
+      if (!await switchCase(c.id)) return;
       switchTab("orders");
       showToast(`Loaded ${c.case_number}`);
     };
     item.querySelector('[data-act="edit"]').onclick = () => openCaseForm(c);
     item.querySelector('[data-act="del"]').onclick = async () => {
+      if (!mayChangePaper()) return;
       if (!confirm(`Delete case ${c.case_number}?`)) return;
       try {
         await apiJson(`/api/cases/${encodeURIComponent(c.id)}`, { method: "DELETE" });
-        if (state.activeCaseId === c.id) selectCaseById("");
+        if (state.activeCaseId === c.id) await switchCase("");
         await loadCases();
         showToast("Case deleted.");
       } catch (err) {
@@ -2020,7 +2125,7 @@ async function handleCaseSubmit(ev) {
     const res = await apiJson("/api/cases", { method: "POST", body: JSON.stringify(payload) });
     $("case-form").classList.add("hidden");
     await loadCases();
-    selectCaseById(res.case.id);
+    await switchCase(res.case.id);
     showToast("Case saved!");
   } catch (err) {
     showToast(err.message, true);
@@ -2084,47 +2189,27 @@ function renderDocumentsList() {
       </div>
       <div class="list-item-actions">
         <button class="btn btn-primary btn-sm" data-act="open" type="button">Open</button>
+        <button class="btn btn-outline btn-sm" data-act="history" type="button">History</button>
         <button class="btn btn-outline btn-sm" data-act="docx" type="button">Word (.docx)</button>
         <button class="btn btn-outline btn-sm" data-act="txt" type="button">Plain Text (.txt)</button>
         <button class="btn btn-danger btn-sm" data-act="del" type="button">Delete</button>
       </div>
     `;
-    item.querySelector('[data-act="open"]').onclick = () => {
-      selectCaseById(d.case_id || "");
-      $("meta-hearing-date").value = d.hearing_date || "";
-      if (d.doc_type === "Transcript" || d.doc_type === "Proceedings") {
-        state.currentTranscriptDocId = d.id;
-        $("transcript-raw-input").value = d.raw_text || "";
-        const loadedText = d.formatted_text || d.raw_text || "";
-        setEditorValue("transcript-formatted-output", loadedText, { resetUndo: true });
-        renderTranscriptReviewPanel([], findVerifyMatches(loadedText).map((m) => m.text));
-        switchTab("transcript");
-      } else {
-        state.currentOrderDocId = d.id;
-        const canonicalDocType = LEGACY_DOC_TYPE_MAP[d.doc_type] || d.doc_type;
-        const matchingTypeBtn = Array.from(document.querySelectorAll("[data-doc-type]")).find(
-          (b) => b.dataset.docType === canonicalDocType
-        );
-        if (matchingTypeBtn) selectOrderType(matchingTypeBtn);
-        state.orderReviewNotes = [];
-        setEditorValue("order-dictation-input", d.raw_text || "", { resetUndo: true });
-        const loadedOrder = d.formatted_text || "";
-        setEditorValue("order-formatted-output", loadedOrder, { resetUndo: true });
-        $("order-status-select").value = d.status || "Draft";
-        switchTab("orders");
-        if (loadedOrder) showOrderReview(true);
-        else $("order-review").open = false;
-      }
-      showToast(`Opened ${d.title}`);
-    };
+    item.querySelector('[data-act="open"]').onclick = () => openPaper(d).catch(report);
+    item.querySelector('[data-act="history"]').onclick = () => historyFor(d).catch(report);
     item.querySelector('[data-act="docx"]').onclick = () =>
       downloadDocx(d.formatted_text || d.raw_text, d.title, d);
     item.querySelector('[data-act="txt"]').onclick = () =>
       downloadText(d.formatted_text || d.raw_text, d.title, d);
     item.querySelector('[data-act="del"]').onclick = async () => {
+      if (!mayChangePaper()) return;
       if (!confirm(`Delete saved document "${d.title}"?`)) return;
       try {
         await apiJson(`/api/documents/${encodeURIComponent(d.id)}`, { method: "DELETE" });
+        for (const prop of ["currentOrderDocId","currentTranscriptDocId","currentDictateDocId"]) {
+          if (state[prop] === d.id) state[prop] = "";
+        }
+        changed();
         await loadDocuments();
         showToast("Document deleted.");
       } catch (err) {
@@ -2136,8 +2221,18 @@ function renderDocumentsList() {
 }
 
 async function loadDocuments() {
-  const data = await apiJson("/api/documents");
-  state.documents = data.documents || [];
+  try {
+    const data = await apiJson("/api/documents");
+    state.documents = data.documents || [];
+    $("documents-recovery").classList.add("hidden");
+  } catch (error) {
+    if (!error.backups) throw error;
+    $("documents-recovery").classList.remove("hidden");
+    $("document-backup").replaceChildren(...error.backups.map(name => new Option(name,name)));
+    state.documents = [];
+  }
+  const recent = state.documents.filter(d=>d.doc_type !== "Transcript").slice(0,10);
+  $("recent-papers").replaceChildren(new Option("Recent papers",""), ...recent.map(d=>new Option(d.title,d.id)));
   renderDocumentsList();
 }
 
@@ -2191,8 +2286,13 @@ async function saveTranscriptDocument() {
   }
 }
 
-async function saveOrderDocument() {
+async function saveOrderDocument(copy = false) {
+  if (!mayChangePaper()) return;
   const txt = $("order-formatted-output").value;
+  if (["Signed & Sealed","Ready for Judge"].includes($("order-status-select").value) &&
+      (findVerifyMatches(txt).length || state.orderReviewNotes.length || $("accuracy").textContent)) {
+    if (!confirm("Review flags remain. Have you verified the details and chosen the correct status?")) return;
+  }
   if (!txt.trim()) {
     showToast("Please click Prepare draft first.", true);
     return;
@@ -2204,7 +2304,7 @@ async function saveOrderDocument() {
       $("order-dictation-input").value,
       txt,
       $("order-status-select").value,
-      state.currentOrderDocId
+      copy === true ? "" : state.currentOrderDocId
     );
     state.currentOrderDocId = saved.id;
   } catch (err) {
@@ -2223,11 +2323,12 @@ function bindEvents() {
       showToast("Case register restored.");
     } catch (err) { showToast(err.message, true); }
   };
-  $("use-today").onclick = () => { $("meta-hearing-date").value = formatTodayIndia(); };
+  $("use-today").onclick = () => { $("meta-hearing-date").value = formatTodayIndia(); changed(); };
   $("local-only").onchange = async (event) => {
     const toggle = event.target;
     toggle.disabled = true;
     stopDictation();
+    stopReadAloud();
     try {
       state.settings = await apiJson("/api/settings", {
         method: "POST", body: JSON.stringify({ local_only: toggle.checked }),
@@ -2244,6 +2345,7 @@ function bindEvents() {
   window.addEventListener("storage", async (event) => {
     if (event.key === "steno_privacy_changed") {
       stopDictation();
+      stopReadAloud();
       try { await loadSettings(); } catch (err) { showToast(err.message, true); }
     }
   });
@@ -2268,7 +2370,7 @@ function bindEvents() {
   $("btn-toggle-case-details").addEventListener("click", () =>
     $("case-header-drawer").classList.toggle("hidden")
   );
-  $("active-case-select").addEventListener("change", (e) => selectCaseById(e.target.value));
+  $("active-case-select").addEventListener("change", (e) => switchCase(e.target.value));
 
   // Mode toggle (Tab 2 Proceedings)
   document.querySelectorAll("[data-capture-mode]").forEach((btn) => {
@@ -2316,6 +2418,8 @@ function bindEvents() {
       "No serious prejudice will be caused if amendment is permitted. Accordingly, I.A. is allowed subject to payment of costs of Rs. 500 to respondent. " +
       "Post the suit on 18.12.2026 for filing amended plaint.";
     if ($("order-dictation-input").value.trim() && !confirm("Replace the current notes with the practice dictation?")) return;
+    if (!mayChangePaper()) return;
+    resetPaper();
     switchTab("orders");
     setEditorValue("order-dictation-input", sample, { recordUndo: true });
     $("order-dictation-input").focus();
@@ -2325,9 +2429,9 @@ function bindEvents() {
   $("btn-order-input-undo").addEventListener("click", () => undoEditor("order-dictation-input"));
 
   $("btn-order-clear").addEventListener("click", () => {
+    if (!mayChangePaper()) return;
     if ($("order-dictation-input").value && !confirm("Clear the Judge's dictation box?")) return;
     setEditorValue("order-dictation-input", "", { recordUndo: true });
-    state.currentOrderDocId = "";
   });
 
   $("btn-draft-order").addEventListener("click", runDraftOrder);
@@ -2478,7 +2582,7 @@ function bindEvents() {
     reviewWasClosed = false;
   });
   document.querySelectorAll(".btn-print-page").forEach((btn) => {
-    btn.addEventListener("click", () => window.print());
+    btn.addEventListener("click", () => btn.closest("#tab-orders") ? previewOrder() : window.print());
   });
 
   // Tab 4: Cases & Documents Search/Filter + Form
@@ -2577,13 +2681,6 @@ async function init() {
 
   switchTab("orders");
 
-  const savedOrderDraft = localStorage.getItem("steno_draft_order") || "";
-  const savedDictateDraft = localStorage.getItem("steno_draft_dictation") || "";
-  setEditorValue("order-dictation-input", savedOrderDraft, { resetUndo: true });
-  setEditorValue("dictation-textarea", savedDictateDraft, { resetUndo: true });
-  refreshEditorMetrics("order-formatted-output");
-  refreshEditorMetrics("transcript-formatted-output");
-
   bindEvents();
   try {
     await loadSettings();
@@ -2593,5 +2690,3 @@ async function init() {
     showToast(`Startup warning: ${err.message}`, true);
   }
 }
-
-init();

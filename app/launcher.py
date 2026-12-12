@@ -15,7 +15,7 @@ URL = f"http://{HOST}:{PORT}/"
 
 def is_server_running() -> bool:
     try:
-        with urllib.request.urlopen(f"{URL}api/health", timeout=1.0) as resp:
+        with urllib.request.urlopen(f"{URL}", timeout=1.0) as resp:
             return resp.status == 200
     except (urllib.error.URLError, TimeoutError, OSError):
         return False

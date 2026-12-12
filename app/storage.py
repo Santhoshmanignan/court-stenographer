@@ -14,6 +14,8 @@ from typing import Any
 
 from dotenv import dotenv_values
 
+from . import protection
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 EXPORTS_DIR = DATA_DIR / "exports"
@@ -25,14 +27,16 @@ ENV_FILE = BASE_DIR / ".env"
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "gemini_api_key": "",
-    "court_name": "THE PRINCIPAL DISTRICT AND SESSIONS JUDGE, CHENNAI",
+    "court_name": "",
     "court_level": "District & Sessions Court",
-    "judge_name": "Hon'ble Thiru / Tmt. [Presiding Officer Name]",
-    "judge_designation": "Presiding Officer / District & Sessions Judge",
+    "judge_name": "",
+    "judge_designation": "",
     "stenographer_name": "",
     "default_capture_mode": "SMART",
     "default_language": "en-IN",
     "local_only": False,
+    "templates": {},
+    "text_model": "gemini-4-hydrogen",
     "font_size_mode": "large",
     "custom_abbreviations": [],
 }
@@ -131,7 +135,7 @@ def ensure_storage() -> None:
     if not CASES_FILE.exists() and not case_backups():
         _write_json(CASES_FILE, [])
 
-    if not DOCUMENTS_FILE.exists():
+    if not DOCUMENTS_FILE.exists() and not document_backups():
         _write_json(DOCUMENTS_FILE, [])
 
 
@@ -150,7 +154,7 @@ def case_backups() -> list[Path]:
 
 def _case_rows(path: Path) -> list[dict[str, Any]]:
     try:
-        rows = json.loads(path.read_text(encoding="utf-8"))
+        rows = json.loads(protection.read(path))
         if not isinstance(rows, list) or any(
             not isinstance(row, dict) or not isinstance(row.get("id"), str) for row in rows
         ):
@@ -163,9 +167,11 @@ def _case_rows(path: Path) -> list[dict[str, Any]]:
 def _read_json(path: Path, default: Any) -> Any:
     if path == CASES_FILE:
         return _case_rows(path)
+    if path == DOCUMENTS_FILE:
+        return document_rows(path)
     if not path.exists():
         return default
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(protection.read(path))
 
 
 def _atomic_write(path: Path, content: bytes) -> None:
@@ -186,7 +192,15 @@ def _backup_cases(content: bytes) -> None:
 
 
 def _write_json(path: Path, payload: Any) -> None:
-    content = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+    content = protection.seal(json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"))
+    if path == DOCUMENTS_FILE and path.exists():
+        document_rows(path)
+        directory = DATA_DIR / "backups"
+        directory.mkdir(exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        if not document_backups():
+            _atomic_write(directory / f"documents-{stamp}-0.json", path.read_bytes())
+        _atomic_write(directory / f"documents-{stamp}-1.json", content)
     if path == CASES_FILE and path.exists():
         _case_rows(path)
         if not case_backups():
@@ -202,8 +216,8 @@ def restore_cases(backup_name: str) -> None:
     _case_rows(backup)
     if CASES_FILE.exists():
         damaged = DATA_DIR / f"cases-before-restore-{uuid.uuid4().hex}.json"
-        _atomic_write(damaged, CASES_FILE.read_bytes())
-    _atomic_write(CASES_FILE, backup.read_bytes())
+        _atomic_write(damaged, protection.seal(CASES_FILE.read_bytes()))
+    _atomic_write(CASES_FILE, protection.seal(protection.read(backup)))
 
 
 def get_settings_raw() -> dict[str, Any]:
@@ -224,7 +238,7 @@ def get_settings_raw() -> dict[str, Any]:
         or os.environ.get("GOOGLE_API_KEY")
         or ""
     ).strip()
-    merged["resolved_api_key"] = resolved_key
+    merged["resolved_api_key"] = protection.load_key() if merged.get("credential_saved") else resolved_key
     return merged
 
 
@@ -243,6 +257,7 @@ def get_public_settings() -> dict[str, Any]:
     raw = get_settings_raw()
     key = raw.pop("resolved_api_key", "")
     raw.pop("gemini_api_key", None)
+    raw["windows_credentials"] = os.name == "nt"
     raw["api_key_configured"] = bool(key)
     raw["api_key_masked"] = mask_api_key(key)
     return raw
@@ -274,13 +289,26 @@ def update_settings(updates: dict[str, Any]) -> dict[str, Any]:
             updates["custom_abbreviations"]
         )
 
+    if updates.get("text_model") in ("gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-neon"):
+        current["text_model"] = updates["text_model"]
+    if isinstance(updates.get("templates"), dict):
+        current["templates"] = updates["templates"]
+    if updates.get("protect_key") and current.get("gemini_api_key") and os.name == "nt":
+        protection.save_key(current["gemini_api_key"])
+        current["credential_saved"] = True
+        current["gemini_api_key"] = ""
     if "gemini_api_key" in updates:
         new_key = str(updates["gemini_api_key"] or "").strip()
         # Only overwrite if explicitly clearing or setting a real non-masked value
         if updates.get("clear_api_key"):
+            if current.pop("credential_saved", False):
+                protection.delete_key()
             current["gemini_api_key"] = ""
         elif new_key and "••••" not in new_key:
-            current["gemini_api_key"] = new_key
+            if current.get("credential_saved"):
+                protection.save_key(new_key)
+            else:
+                current["gemini_api_key"] = new_key
 
     _write_json(SETTINGS_FILE, current)
     return get_public_settings()
@@ -425,6 +453,35 @@ def add_case_chambers_note(case_id: str, entry: dict[str, Any]) -> dict[str, Any
     return target
 
 
+class DocumentError(RuntimeError):
+    pass
+
+
+def document_backups():
+    return sorted((DATA_DIR / "backups").glob("documents-*.json"), reverse=True)
+
+
+def document_rows(path):
+    try:
+        rows = json.loads(protection.read(path))
+        if not isinstance(rows, list) or any(not isinstance(row, dict) or not row.get("id") for row in rows):
+            raise ValueError()
+        return rows
+    except (ValueError, OSError) as exc:
+        raise DocumentError("Document register unavailable. Choose a backup in Case Files.") from exc
+
+
+def restore_documents(name):
+    source = next((path for path in document_backups() if path.name == name), None)
+    if not source:
+        raise ValueError("Select a document backup.")
+    document_rows(source)
+    if DOCUMENTS_FILE.exists():
+        _atomic_write(DATA_DIR / f"before-restore-{uuid.uuid4().hex}.json",
+                      protection.seal(DOCUMENTS_FILE.read_bytes()))
+    _atomic_write(DOCUMENTS_FILE, protection.seal(protection.read(source)))
+
+
 def list_documents() -> list[dict[str, Any]]:
     ensure_storage()
     docs = _read_json(DOCUMENTS_FILE, [])
@@ -437,9 +494,20 @@ def save_document(payload: dict[str, Any]) -> dict[str, Any]:
     doc_id = str(payload.get("id") or "").strip() or f"doc-{uuid.uuid4().hex[:8]}"
     now = _now_iso()
     existing = next((d for d in docs if d.get("id") == doc_id), None)
+    if existing is None and payload.get("revision") is not None:
+        raise ValueError("This document was deleted. Save a copy to continue.")
+    if existing:
+        if existing.get("case_id", "") != (payload.get("case_id") or ""):
+            raise ValueError("This document belongs to another case. Start a new dictation.")
+        if payload.get("revision") is not None and payload["revision"] != existing.get("revision", 1):
+            raise ValueError("A newer revision exists. Reopen the document or save a copy.")
 
     record = {
         "id": doc_id,
+        "revision": existing.get("revision", 1) + 1 if existing else 1,
+        "engine": payload.get("engine", ""),
+        "source": payload.get("source", ""),
+        "review_notes": payload.get("review_notes", []),
         "case_id": str(payload.get("case_id") or "").strip(),
         "case_number": str(payload.get("case_number") or "").strip(),
         "doc_type": str(payload.get("doc_type") or "Transcript").strip(),
@@ -494,6 +562,8 @@ if __name__ == "__main__":
     action.add_argument("--list-backups", action="store_true")
     action.add_argument("--restore", metavar="BACKUP_FILENAME")
     args = parser.parse_args()
+    if protection.enabled() and not args.list_backups:
+        parser.error("Unlock the app and restore encrypted cases from Case Files.")
     if args.list_backups:
         backups = case_backups()
         print("\n".join(p.name for p in backups) or "No case backups available.")

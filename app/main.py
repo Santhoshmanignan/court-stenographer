@@ -16,12 +16,12 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from starlette.staticfiles import StaticFiles
 from starlette.websockets import WebSocket
 
-from . import docx_exporter, gemini_service, legal_formatter, storage
+from . import protection, workspace, docx_exporter, gemini_service, legal_formatter, storage
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
-live_sessions: set[asyncio.Task] = set()
+live_sessions = protection.live_connections
 
 
 async def register_error(_request: Request, exc: storage.RegisterError) -> JSONResponse:
@@ -161,7 +161,10 @@ async def api_list_documents(_request: Request) -> JSONResponse:
 
 async def api_save_document(request: Request) -> JSONResponse:
     body = await request.json()
-    saved = storage.save_document(body if isinstance(body, dict) else {})
+    try:
+        saved = storage.save_document(body if isinstance(body, dict) else {})
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, 409)
     return JSONResponse({"ok": True, "document": saved})
 
 
@@ -249,6 +252,7 @@ async def api_format_transcript(request: Request) -> JSONResponse:
         custom_abbreviations,
         language_code,
         translate_to,
+        settings["text_model"],
     )
     status = 200 if result.get("ok") else 400
     return JSONResponse(result, status_code=status)
@@ -270,6 +274,7 @@ async def api_draft_document(request: Request) -> JSONResponse:
         custom_abbreviations,
         language_code,
         translate_to,
+        settings["text_model"],
     )
     status = 200 if result.get("ok") else 400
     return JSONResponse(result, status_code=status)
@@ -360,13 +365,13 @@ async def ws_live_transcribe(websocket: WebSocket) -> None:
         language_code=language_code,
         source_text=source_text,
     ))
-    live_sessions.add(bridge)
+    live_sessions[bridge] = websocket.cookies.get("desk_session")
     try:
         await bridge
     except asyncio.CancelledError:
         await websocket.close(code=1008)
     finally:
-        live_sessions.discard(bridge)
+        live_sessions.pop(bridge, None)
 
 
 async def index_page(_request: Request) -> Response:
@@ -374,7 +379,17 @@ async def index_page(_request: Request) -> Response:
     return Response(index_file.read_text(encoding="utf-8"), media_type="text/html; charset=utf-8")
 
 
+async def keepalive(request):
+    return JSONResponse({"ok": True})
+
+
 routes = [
+    Route("/api/keepalive", keepalive),
+    Route("/api/access", protection.access, methods=["GET", "POST"]),
+    Route("/api/workspace", workspace.workspace, methods=["GET", "POST"]),
+    Route("/api/clips", workspace.clips, methods=["GET", "POST", "DELETE"]),
+    Route("/api/revisions", workspace.revisions, methods=["GET", "POST"]),
+    Route("/api/test-model", workspace.test_model, methods=["POST"]),
     Route("/", index_page, methods=["GET"]),
     Route("/api/health", api_health, methods=["GET"]),
     Route("/api/settings", api_get_settings, methods=["GET"]),
@@ -400,7 +415,8 @@ routes = [
     Mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static"),
 ]
 
-app = Starlette(routes=routes, exception_handlers={storage.RegisterError: register_error})
+app = Starlette(routes=routes, exception_handlers={storage.RegisterError: register_error, storage.DocumentError: workspace.document_error})
+app.add_middleware(protection.AccessGuard)
 
 
 def run_server(host: str = "127.0.0.1", port: int = 8765) -> None:

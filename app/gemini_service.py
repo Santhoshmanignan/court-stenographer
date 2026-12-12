@@ -129,6 +129,10 @@ def _merge_unique_strings(*lists: list[Any]) -> list[str]:
 def _friendly_error(exc: Exception) -> str:
     msg = str(exc)
     lower = msg.lower()
+    if "client has been closed" in lower or "client is closed" in lower:
+        return "The app closed its Gemini connection too early. Restart the app and retry."
+    if "timeout" in lower or "timed out" in lower or "timeout" in type(exc).__name__.lower():
+        return "Gemini did not respond in time. Retry or choose a faster model in Settings."
     if "api_key" in lower or "api key" in lower or "401" in lower or "403" in lower or "permission" in lower:
         return "Your Gemini API key was rejected or expired. Please check it in the Settings tab."
     if "429" in lower or "quota" in lower or "rate" in lower or "resource_exhausted" in lower:
@@ -153,7 +157,7 @@ def test_api_key(api_key: str) -> dict[str, Any]:
         reply = (res.output_text or "").strip()
         return {
             "ok": True,
-            "message": "Connected! Gemini AI is ready for live dictation, proofreading, and judge orders.",
+            "message": "Gemini accepted the key for the text connection test.",
             "reply": reply,
         }
     except Exception as exc:
@@ -252,6 +256,7 @@ def proofread_and_format_transcript(
     custom_abbreviations: list[dict[str, str]] | None = None,
     language_code: str = "en-IN",
     translate_to: str = "",
+    text_model: str = TEXT_MODEL,
 ) -> dict[str, Any]:
     """Proofread, expand shorthand, and format a transcript or proceedings record."""
     meta = meta or {}
@@ -294,13 +299,14 @@ def proofread_and_format_transcript(
         # Generate only the requested translation. Keep the original record immutable.
         record = format_transcript_offline(text, style_norm, meta)
         try:
-            response = genai.Client(api_key=key).interactions.create(
-                model=TEXT_MODEL,
-                system_instruction=f"Translate the supplied court record into {norm_translate}. "
-                "Return only the translation. Preserve names, statute references and uncertainty markers.",
-                input=record,
-                store=False,
-            )
+            with genai.Client(api_key=key) as client:
+                response = client.interactions.create(
+                    model=text_model,
+                    system_instruction=f"Translate the supplied court record into {norm_translate}. "
+                    "Return only the translation. Preserve names, statute references and uncertainty markers.",
+                    input=record,
+                    store=False,
+                )
             translation = (response.output_text or "").strip()
             if translation:
                 original["formatted_text"] = f"{record}\n\n--- TRANSLATION ({norm_translate}) ---\n{translation}"
@@ -352,7 +358,7 @@ def proofread_and_format_transcript(
     try:
         client = genai.Client(api_key=key)
         res = client.interactions.create(
-            model=TEXT_MODEL,
+            model=text_model,
             system_instruction=system_prompt,
             input=user_prompt,
             store=False,
@@ -377,7 +383,7 @@ def proofread_and_format_transcript(
 
         if not formatted:
             return _offline_result(
-                TEXT_MODEL,
+                "offline-fallback",
                 "Used built-in formatter fallback for empty model output.",
             )
 
@@ -386,7 +392,7 @@ def proofread_and_format_transcript(
             "formatted_text": formatted,
             "changes_made": changes_made,
             "needs_decision": needs_decision,
-            "engine": TEXT_MODEL,
+            "engine": text_model,
         }
     except Exception as exc:
         # Graceful offline fallback so the Judge is never stuck mid-session
@@ -404,6 +410,7 @@ def draft_judicial_document(
     custom_abbreviations: list[dict[str, str]] | None = None,
     language_code: str = "en-IN",
     translate_to: str = "",
+    text_model: str = TEXT_MODEL,
 ) -> dict[str, Any]:
     """Draft a formal Indian court ORDER, INTERIM ORDER, JUDGMENT, NOTICE, or LETTER from Judge dictation."""
     meta = meta or {}
@@ -456,7 +463,8 @@ def draft_judicial_document(
         "   - Numbered paragraphs (`1.`, `2.`, ...) expanding shorthand into formal judicial register while staying 100% faithful to the Judge's dictation\n"
         "   - **Operative direction in its own numbered paragraph**\n"
         "   - Signature block: `Sd/-` followed by the Judge's name and designation\n"
-        "   - Closing line: `Dictated to the Stenographer, transcribed by him/her, corrected and pronounced by me in open Court on this the ___ day of ______ 20__.` (unless specific court wording is provided)\n"
+        "   - Use only confirmed closing wording. Never assume pronouncement, sealing or service. "
+        "For a letter, use Yours faithfully before the signature. Flag any missing procedural details.\n"
         "4. Mark any missing or unclear details with `[____]` or `[____: detail]` (or `[sic]` / `[confirm]`).\n"
         f"5. {_language_prompt_block(norm_lang, norm_translate)}\n"
         "6. Return ONLY valid JSON with keys:\n"
@@ -465,6 +473,9 @@ def draft_judicial_document(
         f"{_custom_abbreviations_prompt_section(custom_abbreviations)}"
     )
     user_prompt = (
+        f"Preferred heading: {meta.get('heading', '')}\n"
+        f"Approved closing: {meta.get('closing_line', '')}\n"
+        f"Writing preferences (style only): {meta.get('style', '')}\n"
         f"Document Type: {canonical_type}\n"
         f"Court Name: {meta.get('court_name') or '[____: COURT NAME]'}\n"
         f"Court Level: {meta.get('court_level') or 'District & Sessions Court'}\n"
@@ -481,7 +492,7 @@ def draft_judicial_document(
     try:
         client = genai.Client(api_key=key)
         res = client.interactions.create(
-            model=TEXT_MODEL,
+            model=text_model,
             system_instruction=system_prompt,
             input=user_prompt,
             store=False,
@@ -500,7 +511,7 @@ def draft_judicial_document(
 
         if not drafted:
             return _offline_draft(
-                TEXT_MODEL,
+                "offline-fallback",
                 "Used built-in template fallback for empty model output.",
             )
 
@@ -516,7 +527,7 @@ def draft_judicial_document(
             "ok": True,
             "draft_text": drafted,
             "please_confirm": please_confirm,
-            "engine": TEXT_MODEL,
+            "engine": text_model,
         }
     except Exception as exc:
         return _offline_draft(
@@ -554,15 +565,17 @@ async def run_live_transcribe_bridge(
         # Live API caps source_text at 64 KiB
         transcription_kwargs["source_text"] = source_text.strip()[:60000]
 
-    config = types.LiveConnectConfig(
-        response_modalities=["TEXT"],
-        input_audio_transcription=types.AudioTranscriptionConfig(**transcription_kwargs),
-    )
-
-    client = genai.Client(api_key=key, http_options={"api_version": "v1beta"})
     stop_event = asyncio.Event()
+    draining = asyncio.Event()
+    final_turn = asyncio.Event()
 
     try:
+        config = types.LiveConnectConfig(
+            response_modalities=["TEXT"],
+            input_audio_transcription=types.AudioTranscriptionConfig(**transcription_kwargs),
+        )
+
+        client = genai.Client(api_key=key, http_options={"api_version": "v1beta"})
         async with client.aio.live.connect(model=LIVE_TRANSCRIBE_MODEL, config=config) as session:
             await websocket.send_json(
                 {
@@ -596,10 +609,16 @@ async def run_live_transcribe_bridge(
                             if action == "audio_stream_end":
                                 await session.send_realtime_input(audio_stream_end=True)
                             elif action == "stop":
+                                draining.set()
                                 await session.send_realtime_input(audio_stream_end=True)
-                                stop_event.set()
+                                # Some sessions emit transcription without a turn-complete event.
+                                try:
+                                    await asyncio.wait_for(final_turn.wait(), timeout=8)
+                                except asyncio.TimeoutError:
+                                    pass
                                 break
-                except Exception:
+                except Exception as exc:
+                    await websocket.send_json({"type": "error", "message": _friendly_error(exc)})
                     stop_event.set()
 
             async def _forward_gemini_transcripts() -> None:
@@ -607,6 +626,7 @@ async def run_live_transcribe_bridge(
                     # AsyncSession.receive() exits at each turn_complete; loop across turns until stopped.
                     while not stop_event.is_set():
                         received_any = False
+                        final_during_drain = False
                         async for response in session.receive():
                             received_any = True
                             if stop_event.is_set():
@@ -625,6 +645,8 @@ async def run_live_transcribe_bridge(
                                 )
                             final_tr = getattr(sc, "input_transcription", None)
                             if final_tr and getattr(final_tr, "text", None) is not None:
+                                if draining.is_set() and final_tr.text:
+                                    final_during_drain = True
                                 await websocket.send_json(
                                     {
                                         "type": "final",
@@ -632,6 +654,8 @@ async def run_live_transcribe_bridge(
                                         "text": final_tr.text or "",
                                     }
                                 )
+                            if final_during_drain and getattr(sc, "turn_complete", False):
+                                final_turn.set()
                         if not received_any:
                             break
                 except Exception as exc:
@@ -649,6 +673,10 @@ async def run_live_transcribe_bridge(
             tasks = (sender_task, receiver_task)
             try:
                 await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                if draining.is_set() and not stop_event.is_set():
+                    await websocket.send_json({"type": "done"})
+                elif not stop_event.is_set():
+                    await websocket.send_json({"type": "error", "message": "Live transcription ended unexpectedly."})
             finally:
                 stop_event.set()
                 for task in tasks:

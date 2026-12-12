@@ -162,6 +162,8 @@ def create_court_docx_bytes(
     printable_width = Inches(6.0)
     # Standard Indian court paper margins (Left 1.5" binding margin, 1" elsewhere)
     for section in doc.sections:
+        section.page_width = Inches(210 / 25.4)
+        section.page_height = Inches(297 / 25.4)
         section.top_margin = Inches(1.0)
         section.bottom_margin = Inches(1.0)
         section.left_margin = Inches(1.5)

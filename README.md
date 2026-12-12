@@ -60,9 +60,29 @@ A simple, big-button **Personal Stenographer for an Hon'ble Judge in India** —
 
 ---
 
+## Using Judge’s Dictation
+
+After updating, install the dependencies again, restart the PC app and press Ctrl+F5. Check the court and judge details already saved in Settings. Use a test sentence without case information first.
+
+1. Choose a case or start with a blank sheet. Select the document type and language. The app chooses the live model. Settings lets you select the drafting model and test the key, drafting, live connection and audio upload separately. Tests use API quota.
+2. Press **Alt+M** and wait for the listening indicator before speaking. Check the input meter. Use **Alt+P** to pause or resume, then **Alt+M** to stop. Wait for the final words to appear in the notes. If the connection drops, check the last sentence and repeat any missing words.
+3. Optional English voice commands work as separate phrases. They include “new paragraph”, “full stop”, “undo last sentence” and “pause dictation”. Keep commands off when those words should be recorded literally.
+4. Check the notes against the speaker or recording. Press **Alt+D** to prepare the draft. Compare the draft with the notes, resolve blanks and verify names, dates, amounts, statutory references and operative directions. Automated flags can miss errors. Save a version and use A4 preview before printing.
+
+### Confidentiality and recovery
+
+- Gemini sends material to Google. Browser speech may also use a remote service. For restricted matters use **Local only** and type the notes. Enable recording retention only when permitted. Local recording retention does not stop live audio being sent for transcription.
+- Recovery drafts are saved per case. Avoid editing the same case on two devices at once. Case Files includes register and document backups. Use the unlocked app to restore encrypted backups.
+- Desk encryption is optional. In Settings choose a strong passphrase of at least eight characters. The desk locks after 15 minutes of inactivity. Keep a secure copy of the entire closed app's `data/` folder, including `lock.json`, and keep the passphrase separately. Losing either can prevent recovery. Exported files and prior external backups remain outside desk protection.
+- On Windows you can move the Gemini key into Credential Manager. It is separate from the data backup and may need to be entered again on another PC.
+
+### Android over USB
+
+Enable desk encryption first. Keep the PC app running. Install Android SDK Platform Tools with `adb` on PATH. Connect a trusted Android phone by USB, enable USB debugging and approve the PC on the phone. Run **Android USB.bat** on the PC, open `http://127.0.0.1:8765/` in Chrome on the phone and unlock the desk. Allow microphone access when prompted. This uses the PC app. Press a key in the batch window to disconnect, then disable USB debugging.
+
 ## What Each Tab Does
 
-- **1. Judge's Dictation:** Home screen for dictating **`ORDER`**, **`INTERIM ORDER`**, **`JUDGMENT`**, **`NOTICE`**, or **`LETTER`** in English, Hindi, or Telugu. Generates court-formatted sheets with `versus`, `Sd/-`, pronouncement closing line, `[____]` blanks, and a **Please Confirm** checklist.
+- **1. Judge's Dictation** supports orders, interim orders, judgments, notices and letters in English, Hindi or Telugu. Review the dictated notes, draft, `[____]` blanks and **Please Confirm** checklist together.
 - **2. Record of Proceedings:** Word-for-word courtroom recording with `JUDGE:`, `COUNSEL FOR PETITIONER:`, `COUNSEL FOR RESPONDENT:`, `WITNESS:`, `PUBLIC PROSECUTOR:`, `COURT MASTER:`, `Q:`, `A:`, exact notations (`[inaudible]`, `[unclear: word?]`, `[crosstalk]`, `[pause]`, `[witness sworn in]`, `[exhibit marked: Ex. P-1]`, `[document handed up]`, `[sic]`, `[confirm]`), optional timestamps, and `-- End of record --`.
 - **3. Proofread & Format:** Cleans spelling, punctuation, and shorthand (`u/s`, `r/w`, `Ld.`, `adj.`, plus your **Personal Shorthand Dictionary**) without altering testimony or converting BNS/BNSS/BSA to IPC/CrPC/Evidence Act, and lists **Changes Made & Needs Your Decision**.
 - **4. Case Files & Cause List:** Keeps your Daily Cause List (Date & Hearing Time), Exhibit logs, **Case File Index** (Date, Description, Page Nos.), dated **Chambers Notes**, and saved documents locally inside `data/`.
@@ -91,6 +111,6 @@ Inside `.agents/skills/`:
 
 In **Case Files**, choose a dated backup and click **Restore selected backup**. The app preserves the damaged register.
 
-For command-line recovery, close the app. Open a terminal in this project folder and run `python -m app.storage --list-backups`.
+For command-line recovery of an unencrypted register, close the app. Open a terminal in this project folder and run `python -m app.storage --list-backups`.
 Choose the dated filename you want and run `python -m app.storage --restore BACKUP_FILENAME`, then restart the app.
 The previous register stays in `data/` and case snapshots stay in `data/backups/`. These files contain confidential case material.

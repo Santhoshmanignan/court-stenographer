@@ -370,28 +370,23 @@ def build_template_offline(
     judge_designation = (
         meta.get("judge_designation") or "[____: Judge Designation]"
     ).strip()
-    closing_line = (
-        str(meta.get("closing_line") or "").strip()
-        or "Dictated to the Stenographer, transcribed by him/her, corrected and pronounced by me in open Court on this the ___ day of ______ 20__."
-    )
+    closing_line = str(meta.get("closing_line") or "").strip()
+    if not closing_line and canonical_type in ("ORDER", "INTERIM ORDER", "JUDGMENT"):
+        closing_line = "[____: Confirm closing and pronouncement, if applicable]"
+    if canonical_type == "LETTER" and not closing_line:
+        closing_line = "Yours faithfully,"
 
     raw_paragraphs = [p.strip() for p in re.split(r"\n\s*\n", expanded) if p.strip()]
     paragraphs = _split_operative_paragraph(raw_paragraphs)
 
     if canonical_type == "NOTICE":
         body_paras = paragraphs or [
-            "WHEREAS the above-numbered matter is pending before this Hon'ble Court, [____: Dictated appearance date, time, and purpose]."
+            "[____: Dictated notice, appearance date, time, and purpose]"
         ]
         if not any(p.lower().startswith("to,") for p in body_paras):
             body_paras = ["To, [____: Recipient Name & Address]", *body_paras]
-        body_paras.append(
-            "Take notice that in default of your appearance in person or through duly instructed Counsel on the fixed date and time, the matter shall be heard and decided in your absence in accordance with law."
-        )
         numbered = [f"{idx}. {p}" for idx, p in enumerate(body_paras, start=1)]
-        closing = (
-            str(meta.get("closing_line") or "").strip()
-            or f"Given under my hand and the Seal of this Court on {date_str}."
-        )
+        closing = closing_line or "[____: Notice closing and issuing authority]"
     elif canonical_type == "LETTER":
         body_paras = paragraphs or ["[____: Dictated official communication]"]
         if not any(p.lower().startswith(("to:", "to,")) for p in body_paras):
@@ -424,6 +419,10 @@ def build_template_offline(
         "",
         closing,
     ]
+    if canonical_type == "LETTER":
+        signature_block = ["", closing, "Sd/-", judge_name, judge_designation]
+    if meta.get("heading"):
+        header.insert(0, str(meta["heading"]))
     return "\n".join(
         [*header, "", canonical_type, f"Dated: {date_str}", "", *numbered, *signature_block]
     ).strip()

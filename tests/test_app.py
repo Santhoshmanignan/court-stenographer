@@ -431,7 +431,8 @@ class CourtStenographerTests(unittest.TestCase):
         settings = r_set.json()
         self.assertEqual(settings["default_capture_mode"], "SMART")
         self.assertEqual(settings["default_language"], "en-IN")
-        self.assertTrue(settings["judge_designation"])
+        for field in ("judge_designation", "judge_name", "court_name"):
+            self.assertEqual(settings[field], "")
 
         r_upd = self.client.post(
             "/api/settings",
@@ -538,16 +539,17 @@ class CourtStenographerTests(unittest.TestCase):
                 self.assertIn("1. To, [____: Recipient Name & Address]", text)
                 self.assertIn("2. Heard Learned counsel. Perused the I.A. filed under Section 151 CPC", text)
                 self.assertIn("3. Matter adjourned to [____: next date].", text)
-                self.assertIn("Given under my hand and the Seal of this Court on 06.12.2026.", text)
+                self.assertNotIn("Seal of this Court", text)
+                self.assertNotIn("in default of your appearance", text)
             elif doc_type == "LETTER":
                 self.assertIn("1. To: [____: Recipient Officer / Registry / Department] (Ref: O.S. No. 201 / 2026)", text)
                 self.assertIn("2. Heard Learned counsel. Perused the I.A. filed under Section 151 CPC", text)
                 self.assertIn("3. Matter adjourned to [____: next date].", text)
-                self.assertIn("Dictated to the Stenographer, transcribed by him/her", text)
+                self.assertNotIn("pronounced by me", text)
             else:
                 self.assertIn("1. Heard Learned counsel. Perused the I.A. filed under Section 151 CPC", text)
                 self.assertIn("2. Matter adjourned to [____: next date].", text)
-                self.assertIn("Dictated to the Stenographer, transcribed by him/her", text)
+                self.assertNotIn("pronounced by me", text)
             self.assertIn("Sd/-\nHon'ble Tmt. S. Kavitha\nPrincipal District Judge", text)
             self.assertIn("[____: relief sought]", body["please_confirm"])
             self.assertIn("[____: next date]", body["please_confirm"])
@@ -674,6 +676,57 @@ class CourtStenographerTests(unittest.TestCase):
                 self.assertEqual(te_cfg["language_codes"], ["te-IN"])
             finally:
                 tmp_audio_path.unlink(missing_ok=True)
+
+    def test_revisions_and_rejected_cross_case_saves(self):
+        first = storage.save_document({"case_id": "A", "raw_text": "Original"})
+        for overrides in ({"case_id": "B"}, {"revision": 0}):
+            result = self.client.post("/api/documents", json={**first, **overrides})
+            self.assertEqual(result.status_code, 409)
+        second = storage.save_document({**first, "raw_text": "Corrected"})
+        self.assertEqual(second["revision"], 2)
+        versions = self.client.get("/api/revisions", params={"id": first["id"]}).json()["versions"]
+        self.assertEqual([v["raw_text"] for v in versions], ["Corrected", "Original"])
+        backup = storage.document_backups()[0]
+        storage.DOCUMENTS_FILE.write_bytes(b"broken")
+        self.assertEqual(self.client.post("/api/documents", json=second).status_code, 503)
+        self.assertEqual(self.client.post("/api/revisions", json={"name":backup.name}).status_code, 200)
+        self.assertEqual(storage.list_documents(), [second])
+
+    def test_draft_isolation_and_conflict(self):
+        uri = "/api/workspace?case=one"
+        draft = {"values":{"order-dictation-input":"Practice"}}
+        self.assertEqual(self.client.post(uri,json=draft).status_code, 200)
+        self.assertEqual(self.client.post(uri,json=draft).status_code, 409)
+        self.assertEqual(self.client.get(uri).json()["values"],draft["values"])
+        self.assertEqual(self.client.get("/api/workspace?case=two").json(), {})
+
+    def test_protected_registers_and_idle_lock(self):
+        from app import protection
+        self.addCleanup(protection.sessions.clear)
+        self.addCleanup(protection.failed_attempts.clear)
+        self.addCleanup(setattr, protection, "key", None)
+        storage.save_document({"raw_text":"Private fixture"})
+        self.client.post("/api/clips?case=A", content=b"Private fixture")
+        credentials = {"pin":"Test pin 123"}
+        self.assertEqual(self.client.post("/api/access",json={**credentials,"action":"enable"}).status_code,200)
+        for path in storage.DATA_DIR.rglob("*"):
+            if path.is_file() and path.name != "lock.json":
+                self.assertTrue(path.read_bytes().startswith(protection.MAGIC))
+        self.client.post("/api/access",json={"action":"lock"})
+        self.assertEqual(self.client.get("/api/documents").status_code,401)
+        self.assertEqual(self.client.get("/api/clips?case=A").status_code,401)
+        self.assertEqual(self.client.post("/api/access",json={"pin":"wrong"}).status_code,403)
+        self.assertEqual(self.client.post("/api/access",json=credentials).status_code,200)
+        self.assertEqual(self.client.get("/api/documents").json()["documents"][0]["raw_text"],"Private fixture")
+        with mock.patch.object(protection,"IDLE",0):
+            self.assertEqual(self.client.get("/api/documents").status_code,401)
+
+    def test_template_and_no_assumed_pronouncement(self):
+        text = legal_formatter.build_template_offline("LETTER","Test.",{"heading":"Registry"})
+        self.assertTrue(text.startswith("Registry"))
+        self.assertIn("Yours faithfully,\nSd/-",text)
+        self.assertNotIn("pronounced",text)
+        self.assertIn("Confirm closing", legal_formatter.build_template_offline("ORDER","Test."))
 
     def test_register_recovery(self) -> None:
         case = storage.save_case({"case_number": "Recovery fixture"})

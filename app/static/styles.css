@@ -1772,3 +1772,71 @@ select {
   .paper-picker { gap: 4px 12px; }
   .paper-picker .pill-choice { padding: 6px 10px; }
 }
+
+/* Dictation, verification and recovery */
+.desk-tools, .voice-extra, .preferences details, #history-list {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+}
+.desk-tools { margin: 0 0 14px; font-size: .84rem; }
+#recent-papers { max-width: min(100%, 245px); }
+#recovery-state { margin-left: auto; color: var(--ink-muted); }
+#paper-engine { color: var(--ink-muted); }
+.voice-extra, .preferences details, #history-list {
+  flex-direction: column; align-items: stretch; padding: 12px 18px;
+  font-size: .87rem; border-top: 1px solid var(--border);
+}
+.voice-extra p { margin: 0; }
+.preferences .grid-3 { margin: 12px 0; }
+.preferences details[open] > * { margin-top: 10px; }
+#model-tests { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
+#clips audio { width: 100%; }
+#waveform { width: 100%; height: 36px; order: 1; }
+#order-mic-status-text { overflow-wrap: anywhere; }
+#accuracy { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff1cc; color: #643e14; }
+.comparison-source { display: none; }
+.comparing { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.comparing .comparison-source { display: block; padding: 16px; background: var(--surface-soft); }
+#source-notes { white-space: pre-wrap; overflow-wrap: anywhere; font: var(--desk-size,20px)/1.7 var(--font-serif); }
+dialog { padding: 22px; border: 1px solid var(--border); border-radius: 14px; color: var(--ink); background: var(--paper); max-width: 96vw; }
+dialog::backdrop { background: #102621b8; }
+#unlock input { margin: 12px 0; }
+#unlock-error { color: var(--seal); }
+#pages { padding: 12px; background: #d5dcd2; }
+.a4 {
+  white-space: pre-wrap; overflow-wrap: anywhere; color: #111; background: white;
+  width: 210mm; height: 297mm; padding: 25.4mm 25.4mm 25.4mm 38.1mm;
+  font: 12pt/1.5 "Times New Roman", serif; margin: 12px auto;
+}
+@media screen {
+  #tab-orders .big-textarea, .big-textarea { font-size: var(--desk-size,20px); }
+  body.focused { padding: 0; }
+  .focused .desk-sidebar, .focused .view-header, .focused .case-bar { display: none; }
+  .focused #order-dictation-input { height: 55vh; }
+  body[data-theme="warm"] { --bg:#f1e6d0; --paper:#fff7e5; --sheet:#fff9eb; --surface-soft:#f5ebd5; }
+  body[data-theme="dark"] {
+    color-scheme: dark; --bg:#11211e; --paper:#1d322e; --sheet:#182c28; --surface-soft:#263e37;
+    --ink:#f4f4e8; --ink-muted:#bacbc4; --border:#466059; --border-strong:#648077;
+    --navy:#ebf3ec; --seal:#efb0a0;
+  }
+  body[data-theme] :is(.case-bar-inner,.drafting-card,.official-sheet-card,#order-dictation-input,.sheet-ribbon) { background: var(--paper); }
+  [data-theme="dark"] :is(input,select,textarea,.btn-outline,.btn-soft,.chip-btn,.pill-choice:not(.active),.list-item,.stamp-bar,.upload-subbox,.filter-btn:not(.active),.seg-btn:not(.active),.setup-steps,.guide-step,code,.speaker-bar) { background:#233d35; color:#eff7f1; border-color:#577368; }
+  [data-theme="dark"] :is(.btn-secondary,.btn-primary,.filter-btn.active,.seg-btn.active,.pill-choice.active) { background:#c6dfbf; color:#193328; }
+  [data-theme="dark"] summary { color:#d2e5c6; }
+  [data-theme="dark"] .btn-mic { color:#20372c; }
+  [data-theme="dark"] .btn-mic.recording { color:white; }
+  [data-theme="dark"] .review-location { color:#fce2cf; }
+}
+@media (max-width:810px) {
+  .comparing { grid-template-columns: 1fr; }
+  #tab-orders #waveform { grid-column: 1 / -1; height: 20px; }
+  #model-tests { grid-template-columns: 1fr; }
+  .desk-tools { gap: 6px; }
+}
+@page { size:A4; margin:0; }
+@media print {
+  body:has(#preview-dialog[open]) > :not(#preview-dialog), #preview-dialog form { display: none !important; }
+  #preview-dialog[open], #pages { position: static; max-height: none; max-width: none; margin: 0; padding: 0; border: 0; overflow: visible; }
+  .a4 { margin: 0; break-after: page; }
+  .a4:last-child { break-after: auto; }
+  .comparing { display:block; }
+}

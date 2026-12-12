@@ -8,6 +8,16 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body class="font-large">
+  <dialog id="unlock"><form id="unlock-form">
+    <h2>Court desk locked</h2>
+    <label class="field">PIN or passphrase<input type="password" id="unlock-pin" required autocomplete="current-password"></label>
+    <button class="btn btn-primary">Unlock desk</button><p id="unlock-error" role="alert"></p>
+  </form></dialog>
+  <dialog id="history-dialog"><form method="dialog"><button class="btn btn-outline">Close</button></form>
+    <h2>Saved revisions</h2><div id="history-list"></div></dialog>
+  <dialog id="preview-dialog"><form method="dialog" class="action-bar"><button class="btn btn-outline">Close preview</button>
+    <button type="button" id="preview-print" class="btn btn-primary">Print / PDF</button></form>
+    <div id="pages"></div></dialog>
   <aside class="desk-sidebar no-print">
     <div class="brand">
         <div class="brand-crest" aria-hidden="true">
@@ -55,7 +65,7 @@
     </div>
   </nav>
 
-    <div class="topbar-actions">
+    <div class="topbar-actions"><button id="lock-now" class="btn btn-masthead hidden">Lock desk</button>
         <button id="btn-font-toggle" class="btn btn-masthead" type="button" title="Switch between Normal and Large text">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="4 7 4 4 20 4 20 7"/>
@@ -143,6 +153,12 @@
   <main class="workspace">
     <!-- TAB 1: JUDGE'S DICTATION (DEFAULT HOME WORKSPACE) -->
     <section id="tab-orders" class="tab-panel active">
+      <div class="desk-tools no-print">
+        <button class="btn btn-outline btn-sm" id="new-order">New dictation</button>
+        <select aria-label="Recent papers" id="recent-papers"><option value="">Recent papers</option></select>
+        <button class="btn btn-soft btn-sm" id="focus-order" aria-pressed="false">Focus mode</button>
+        <span id="recovery-state" role="status"></span>
+      </div>
       <div class="paper-picker no-print">
         <span id="paper-kind-label">Court paper</span>
         <div class="doc-type-pills" role="group" aria-labelledby="paper-kind-label">
@@ -158,6 +174,7 @@
         <div class="dictation-controls-top">
           <div class="mic-cluster">
             <div class="recorder-heading"><h2>Microphone</h2></div>
+            <canvas id="waveform" width="480" height="66" aria-label="Microphone signal"></canvas>
             <div class="mic-buttons-group">
               <button id="btn-order-mic" class="btn btn-mic" type="button">
                 <svg class="icon icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -226,7 +243,14 @@
               </select>
             </div>
             </div>
+            <div class="voice-extra">
+              <label><input type="checkbox" id="commands"> English voice commands</label>
+              <p>Say “new paragraph”, “full stop”, “undo last sentence” or “pause dictation” as a separate phrase.</p>
+              <label><input type="checkbox" id="keep-audio"> Keep audio for this case on this PC</label>
+              <p>Alt+M starts or stops. Alt+P pauses or resumes. Alt+D prepares the draft.</p>
+            </div>
           </details>
+          <div id="clips" class="voice-extra hidden"></div>
         </div>
 
         <div id="order-interim-preview" class="interim-preview hidden">
@@ -326,8 +350,14 @@
       </div>
       <details id="order-review" class="card official-sheet-card">
         <summary class="order-review-heading no-print"><span>Review court paper</span><span id="order-review-state">No draft prepared</span></summary>
+          <div class="desk-tools no-print">
+            <button id="compare-order" class="btn btn-soft btn-sm">Compare with dictation</button>
+            <button id="preview-order" class="btn btn-outline btn-sm">A4 preview</button>
+            <button id="copy-revision" class="btn btn-outline btn-sm">Save a copy</button>
+            <span id="paper-engine"></span>
+          </div>
+          <div id="accuracy" role="status" class="review-box hidden no-print"></div>
           <div class="card-header-row no-print">
-
             <div class="status-group">
               <span id="order-verify-pill" class="verify-pill">0 checks needed</span>
               <div class="field-inline">
@@ -349,6 +379,8 @@
             <ul id="order-confirm-list" class="review-list"></ul>
           </div>
 
+          <div id="comparison">
+            <div class="comparison-source no-print"><h3>Original dictation</h3><pre id="source-notes"></pre></div>
           <div class="paper-folio">
             <div class="sheet-ribbon no-print">
               <span id="order-stats" class="editor-stats">0 words · 0 lines · ~0 pages</span>
@@ -385,6 +417,7 @@
               rows="14"
               placeholder="Prepare a draft from your dictation, or type the court paper here."
             ></textarea>
+          </div>
           </div>
 
 
@@ -980,6 +1013,10 @@
             </div>
           </div>
 
+          <div id="documents-recovery" class="hidden">
+            <p>Document register unreadable. Choose a dated backup to recover it.</p>
+            <select id="document-backup" aria-label="Document backup"></select><button id="restore-documents" class="btn btn-outline">Restore documents</button>
+          </div>
           <div id="documents-list" class="list-stack"></div>
         </div>
       </div>
@@ -987,6 +1024,36 @@
 
     <!-- TAB 5: SETTINGS & GUIDE -->
     <section id="tab-settings" class="tab-panel">
+      <div class="card preferences">
+        <h2>Judge’s preferences</h2>
+        <div class="grid-3">
+          <label class="field">Reading theme<select id="theme"><option value="light">Light</option><option value="warm">Warm paper</option><option value="dark">Dark</option></select></label>
+          <label class="field">Editor type size<input type="range" id="text-size" min="16" max="32" value="20"></label>
+          <label class="field">Drafting and proofreading model<select id="model"><option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option><option value="gemini-4-neon">Gemini 4 Neon</option><option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option></select></label>
+        </div>
+        <details><summary>Paper templates and preferred wording</summary>
+          <label class="field">Paper type<select id="template-kind"></select></label>
+          <label class="field">Additional heading<input id="template-heading"></label>
+          <label class="field">Approved closing wording<input id="template-closing"></label>
+          <label class="field">Style and terminology for Gemini<textarea rows="3" id="template-style"></textarea></label>
+          <button id="save-template" class="btn btn-primary">Save template</button>
+        </details>
+        <details><summary>Check Gemini services</summary>
+          <p>Each test uses your API quota. The audio test sends one second of silence.</p>
+          <div id="model-tests"></div>
+        </details>
+        <details><summary>Desk lock, encryption and Android</summary>
+          <div id="enable-protection">
+            <p>Encrypt registers, saved settings, recovery files, backups and retained audio. Word downloads and existing exports remain ordinary files. Keep your PIN safe. Losing it prevents recovery.</p>
+            <label class="field">PIN or passphrase (at least eight characters)<input type="password" id="new-pin" autocomplete="new-password"></label>
+            <label class="field">Repeat PIN or passphrase<input type="password" id="confirm-pin" autocomplete="new-password"></label>
+            <button class="btn btn-primary" id="enable-lock">Encrypt and enable lock</button>
+          </div>
+          <p id="protection-status"></p>
+          <button class="btn btn-outline" id="protect-key">Move saved key to Windows Credential Manager</button>
+          <p>Android via USB requires a locked desk and Android platform tools on this PC. Connect your phone, enable USB debugging and approve this computer. Run Android USB.bat from the project folder and open http://127.0.0.1:8765 in Android Chrome. Close the connection in the launcher when finished.</p>
+        </details>
+      </div>
       <div id="privacy-notice-box" class="privacy-banner" role="note" aria-label="Confidentiality and Audio Privacy Notice">
         <div class="privacy-banner-body">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1201,5 +1268,6 @@
   </main>
 
   <script src="/static/app.js"></script>
+  <script src="/static/desk.js"></script>
 </body>
 </html>
