@@ -68,7 +68,8 @@ async def api_update_settings(request: Request) -> JSONResponse:
     updated = storage.update_settings(body if isinstance(body, dict) else {})
     if updated["local_only"]:
         for task in list(live_sessions):
-            task.cancel()
+            if not storage.web_root.get() or live_sessions[task] == request.state.owner:
+                task.cancel()
     return JSONResponse(updated)
 
 
@@ -365,7 +366,7 @@ async def ws_live_transcribe(websocket: WebSocket) -> None:
         language_code=language_code,
         source_text=source_text,
     ))
-    live_sessions[bridge] = websocket.cookies.get("desk_session")
+    live_sessions[bridge] = getattr(websocket.state, "owner", None) or websocket.cookies.get("desk_session")
     try:
         await bridge
     except asyncio.CancelledError:

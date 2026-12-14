@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from contextvars import ContextVar
 from dotenv import dotenv_values
 
 from . import protection
@@ -23,6 +24,14 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 CASES_FILE = DATA_DIR / "cases.json"
 DOCUMENTS_FILE = DATA_DIR / "documents.json"
 ENV_FILE = BASE_DIR / ".env"
+
+
+web_root = ContextVar("web_root", default=None)
+
+
+def current_path(path):
+    root = web_root.get()
+    return path if root is None else root / path.relative_to(DATA_DIR)
 
 
 DEFAULT_SETTINGS: dict[str, Any] = {
@@ -126,17 +135,17 @@ def normalize_chambers_notes(raw: Any) -> list[dict[str, str]]:
 
 def ensure_storage() -> None:
     """Create local directories and empty registers on first use."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    EXPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    current_path(DATA_DIR).mkdir(parents=True, exist_ok=True)
+    current_path(EXPORTS_DIR).mkdir(parents=True, exist_ok=True)
 
-    if not SETTINGS_FILE.exists():
-        _write_json(SETTINGS_FILE, DEFAULT_SETTINGS)
+    if not current_path(SETTINGS_FILE).exists():
+        _write_json(current_path(SETTINGS_FILE), DEFAULT_SETTINGS)
 
-    if not CASES_FILE.exists() and not case_backups():
-        _write_json(CASES_FILE, [])
+    if not current_path(CASES_FILE).exists() and not case_backups():
+        _write_json(current_path(CASES_FILE), [])
 
-    if not DOCUMENTS_FILE.exists() and not document_backups():
-        _write_json(DOCUMENTS_FILE, [])
+    if not current_path(DOCUMENTS_FILE).exists() and not document_backups():
+        _write_json(current_path(DOCUMENTS_FILE), [])
 
 
 def _now_iso() -> str:
@@ -149,7 +158,7 @@ class RegisterError(RuntimeError):
 
 
 def case_backups() -> list[Path]:
-    return sorted((DATA_DIR / "backups").glob("cases-*.json"), reverse=True)
+    return sorted((current_path(DATA_DIR) / "backups").glob("cases-*.json"), reverse=True)
 
 
 def _case_rows(path: Path) -> list[dict[str, Any]]:
@@ -165,9 +174,9 @@ def _case_rows(path: Path) -> list[dict[str, Any]]:
 
 
 def _read_json(path: Path, default: Any) -> Any:
-    if path == CASES_FILE:
+    if path == current_path(CASES_FILE):
         return _case_rows(path)
-    if path == DOCUMENTS_FILE:
+    if path == current_path(DOCUMENTS_FILE):
         return document_rows(path)
     if not path.exists():
         return default
@@ -185,7 +194,7 @@ def _atomic_write(path: Path, content: bytes) -> None:
 
 
 def _backup_cases(content: bytes) -> None:
-    directory = DATA_DIR / "backups"
+    directory = current_path(DATA_DIR) / "backups"
     directory.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     _atomic_write(directory / f"cases-{stamp}-{uuid.uuid4().hex[:8]}.json", content)
@@ -193,15 +202,15 @@ def _backup_cases(content: bytes) -> None:
 
 def _write_json(path: Path, payload: Any) -> None:
     content = protection.seal(json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8"))
-    if path == DOCUMENTS_FILE and path.exists():
+    if path == current_path(DOCUMENTS_FILE) and path.exists():
         document_rows(path)
-        directory = DATA_DIR / "backups"
+        directory = current_path(DATA_DIR) / "backups"
         directory.mkdir(exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         if not document_backups():
             _atomic_write(directory / f"documents-{stamp}-0.json", path.read_bytes())
         _atomic_write(directory / f"documents-{stamp}-1.json", content)
-    if path == CASES_FILE and path.exists():
+    if path == current_path(CASES_FILE) and path.exists():
         _case_rows(path)
         if not case_backups():
             _backup_cases(path.read_bytes())
@@ -214,22 +223,22 @@ def restore_cases(backup_name: str) -> None:
     if backup is None:
         raise ValueError("Choose a filename from --list-backups.")
     _case_rows(backup)
-    if CASES_FILE.exists():
-        damaged = DATA_DIR / f"cases-before-restore-{uuid.uuid4().hex}.json"
-        _atomic_write(damaged, protection.seal(CASES_FILE.read_bytes()))
-    _atomic_write(CASES_FILE, protection.seal(protection.read(backup)))
+    if current_path(CASES_FILE).exists():
+        damaged = current_path(DATA_DIR) / f"cases-before-restore-{uuid.uuid4().hex}.json"
+        _atomic_write(damaged, protection.seal(current_path(CASES_FILE).read_bytes()))
+    _atomic_write(current_path(CASES_FILE), protection.seal(protection.read(backup)))
 
 
 def get_settings_raw() -> dict[str, Any]:
     """Return full internal settings including resolved API key."""
     ensure_storage()
-    stored = _read_json(SETTINGS_FILE, {})
+    stored = _read_json(current_path(SETTINGS_FILE), {})
     merged = {**DEFAULT_SETTINGS, **stored}
     merged["custom_abbreviations"] = normalize_custom_abbreviations(
         merged.get("custom_abbreviations")
     )
 
-    env_vals = dotenv_values(ENV_FILE) if ENV_FILE.exists() else {}
+    env_vals = {} if web_root.get() else dotenv_values(ENV_FILE) if ENV_FILE.exists() else {}
     resolved_key = (
         merged.get("gemini_api_key")
         or env_vals.get("GEMINI_API_KEY")
@@ -256,17 +265,20 @@ def get_public_settings() -> dict[str, Any]:
     """Return settings safe to expose to the browser (never returns raw key)."""
     raw = get_settings_raw()
     key = raw.pop("resolved_api_key", "")
-    raw.pop("gemini_api_key", None)
+    personal = raw.pop("gemini_api_key", None)
     raw["windows_credentials"] = os.name == "nt"
     raw["api_key_configured"] = bool(key)
     raw["api_key_masked"] = mask_api_key(key)
+    if web_root.get():
+        raw["api_key_masked"] = ""
+        raw["key_source"] = "personal" if personal else ("shared" if key else "none")
     return raw
 
 
 def update_settings(updates: dict[str, Any]) -> dict[str, Any]:
     """Persist non-empty updates to settings.json and optional .env."""
     ensure_storage()
-    current = _read_json(SETTINGS_FILE, dict(DEFAULT_SETTINGS))
+    current = _read_json(current_path(SETTINGS_FILE), dict(DEFAULT_SETTINGS))
     allowed_fields = {
         "court_name",
         "court_level",
@@ -310,19 +322,19 @@ def update_settings(updates: dict[str, Any]) -> dict[str, Any]:
             else:
                 current["gemini_api_key"] = new_key
 
-    _write_json(SETTINGS_FILE, current)
+    _write_json(current_path(SETTINGS_FILE), current)
     return get_public_settings()
 
 
 def list_cases() -> list[dict[str, Any]]:
     ensure_storage()
-    cases = _read_json(CASES_FILE, [])
+    cases = _read_json(current_path(CASES_FILE), [])
     return sorted(cases, key=lambda c: c.get("next_hearing_date") or "9999-99-99")
 
 
 def save_case(payload: dict[str, Any]) -> dict[str, Any]:
     ensure_storage()
-    cases = _read_json(CASES_FILE, [])
+    cases = _read_json(current_path(CASES_FILE), [])
     case_id = str(payload.get("id") or "").strip() or f"case-{uuid.uuid4().hex[:8]}"
     now = _now_iso()
 
@@ -371,17 +383,17 @@ def save_case(payload: dict[str, Any]) -> dict[str, Any]:
 
     cases = [c for c in cases if c.get("id") != case_id]
     cases.append(record)
-    _write_json(CASES_FILE, cases)
+    _write_json(current_path(CASES_FILE), cases)
     return record
 
 
 def delete_case(case_id: str) -> bool:
     ensure_storage()
-    cases = _read_json(CASES_FILE, [])
+    cases = _read_json(current_path(CASES_FILE), [])
     new_cases = [c for c in cases if c.get("id") != case_id]
     if len(new_cases) == len(cases):
         return False
-    _write_json(CASES_FILE, new_cases)
+    _write_json(current_path(CASES_FILE), new_cases)
     return True
 
 
@@ -390,7 +402,7 @@ def add_case_exhibit(case_id: str, exhibit_text: str) -> dict[str, Any] | None:
     ensure_storage()
     cid = str(case_id or "").strip()
     cleaned = str(exhibit_text or "").strip()
-    cases = _read_json(CASES_FILE, [])
+    cases = _read_json(current_path(CASES_FILE), [])
     target = next((c for c in cases if c.get("id") == cid), None)
     if target is None:
         return None
@@ -400,7 +412,7 @@ def add_case_exhibit(case_id: str, exhibit_text: str) -> dict[str, Any] | None:
         exhibits.append(cleaned)
         target["exhibits"] = exhibits
         target["updated_at"] = _now_iso()
-        _write_json(CASES_FILE, cases)
+        _write_json(current_path(CASES_FILE), cases)
     return target
 
 
@@ -408,7 +420,7 @@ def add_case_file_index(case_id: str, entry: dict[str, Any]) -> dict[str, Any] |
     """Append a non-empty, non-duplicate file index item {date, description, pages} to a case."""
     ensure_storage()
     cid = str(case_id or "").strip()
-    cases = _read_json(CASES_FILE, [])
+    cases = _read_json(current_path(CASES_FILE), [])
     target = next((c for c in cases if c.get("id") == cid), None)
     if target is None:
         return None
@@ -426,7 +438,7 @@ def add_case_file_index(case_id: str, entry: dict[str, Any]) -> dict[str, Any] |
             existing_items.append({"date": date, "description": description, "pages": pages})
             target["file_index"] = existing_items
             target["updated_at"] = _now_iso()
-            _write_json(CASES_FILE, cases)
+            _write_json(current_path(CASES_FILE), cases)
     return target
 
 
@@ -434,7 +446,7 @@ def add_case_chambers_note(case_id: str, entry: dict[str, Any]) -> dict[str, Any
     """Append a non-empty, non-duplicate dated chambers note {date, note} to a case."""
     ensure_storage()
     cid = str(case_id or "").strip()
-    cases = _read_json(CASES_FILE, [])
+    cases = _read_json(current_path(CASES_FILE), [])
     target = next((c for c in cases if c.get("id") == cid), None)
     if target is None:
         return None
@@ -449,7 +461,7 @@ def add_case_chambers_note(case_id: str, entry: dict[str, Any]) -> dict[str, Any
             existing_notes.append({"date": date, "note": note})
             target["chambers_notes"] = existing_notes
             target["updated_at"] = _now_iso()
-            _write_json(CASES_FILE, cases)
+            _write_json(current_path(CASES_FILE), cases)
     return target
 
 
@@ -458,7 +470,7 @@ class DocumentError(RuntimeError):
 
 
 def document_backups():
-    return sorted((DATA_DIR / "backups").glob("documents-*.json"), reverse=True)
+    return sorted((current_path(DATA_DIR) / "backups").glob("documents-*.json"), reverse=True)
 
 
 def document_rows(path):
@@ -476,21 +488,21 @@ def restore_documents(name):
     if not source:
         raise ValueError("Select a document backup.")
     document_rows(source)
-    if DOCUMENTS_FILE.exists():
-        _atomic_write(DATA_DIR / f"before-restore-{uuid.uuid4().hex}.json",
-                      protection.seal(DOCUMENTS_FILE.read_bytes()))
-    _atomic_write(DOCUMENTS_FILE, protection.seal(protection.read(source)))
+    if current_path(DOCUMENTS_FILE).exists():
+        _atomic_write(current_path(DATA_DIR) / f"before-restore-{uuid.uuid4().hex}.json",
+                      protection.seal(current_path(DOCUMENTS_FILE).read_bytes()))
+    _atomic_write(current_path(DOCUMENTS_FILE), protection.seal(protection.read(source)))
 
 
 def list_documents() -> list[dict[str, Any]]:
     ensure_storage()
-    docs = _read_json(DOCUMENTS_FILE, [])
+    docs = _read_json(current_path(DOCUMENTS_FILE), [])
     return sorted(docs, key=lambda d: d.get("updated_at") or "", reverse=True)
 
 
 def save_document(payload: dict[str, Any]) -> dict[str, Any]:
     ensure_storage()
-    docs = _read_json(DOCUMENTS_FILE, [])
+    docs = _read_json(current_path(DOCUMENTS_FILE), [])
     doc_id = str(payload.get("id") or "").strip() or f"doc-{uuid.uuid4().hex[:8]}"
     now = _now_iso()
     existing = next((d for d in docs if d.get("id") == doc_id), None)
@@ -528,17 +540,17 @@ def save_document(payload: dict[str, Any]) -> dict[str, Any]:
 
     docs = [d for d in docs if d.get("id") != doc_id]
     docs.append(record)
-    _write_json(DOCUMENTS_FILE, docs)
+    _write_json(current_path(DOCUMENTS_FILE), docs)
     return record
 
 
 def delete_document(doc_id: str) -> bool:
     ensure_storage()
-    docs = _read_json(DOCUMENTS_FILE, [])
+    docs = _read_json(current_path(DOCUMENTS_FILE), [])
     new_docs = [d for d in docs if d.get("id") != doc_id]
     if len(new_docs) == len(docs):
         return False
-    _write_json(DOCUMENTS_FILE, new_docs)
+    _write_json(current_path(DOCUMENTS_FILE), new_docs)
     return True
 
 

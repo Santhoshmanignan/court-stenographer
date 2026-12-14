@@ -384,7 +384,7 @@ def create_court_docx_bytes(
     doc.save(buffer)
     docx_bytes = buffer.getvalue()
 
-    exports_dir = getattr(storage, "EXPORTS_DIR", EXPORTS_DIR)
+    exports_dir = storage.current_path(getattr(storage, "EXPORTS_DIR", EXPORTS_DIR))
     exports_dir.mkdir(parents=True, exist_ok=True)
     stem = safe_filename(f"{case_number}_{title}" if case_number else title)
     revision = 1

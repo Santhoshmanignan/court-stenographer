@@ -133,14 +133,16 @@ function showToast(msg, isError = false) {
   showToast._t = setTimeout(() => el.classList.add("hidden"), 4500);
 }
 
+const tabHeaders = window.deskTab ? {"X-Desk-Tab":window.deskTab} : {};
+const tabQuery = window.deskTab ? "tab="+window.deskTab : "";
 async function apiJson(url, options = {}) {
   const res = await fetch(url, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
+    headers: { ...tabHeaders, "Content-Type": "application/json", ...(options.headers || {}) },
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && url !== "/api/access") location.reload();
+    if (res.status === 401 && (window.deskTab || url !== "/api/access")) location.reload();
     const error = new Error(data.error || data.message || `Request failed (${res.status})`);
     error.backups = data.backups;
     throw error;
@@ -487,7 +489,7 @@ function selectOrderType(button) {
 function updateVoiceSummary() {
   const language = $("dictation-language-select").selectedOptions[0].textContent;
   const translation = getTranslateTo();
-  const voice = state.settings?.local_only ? "Local only" : $("voice-engine-select").selectedOptions[0].textContent.split(" (")[0];
+  const voice = state.settings?.local_only ? (window.deskTab ? "Gemini off" : "Local only") : $("voice-engine-select").selectedOptions[0].textContent.split(" (")[0];
   $("order-voice-summary").textContent = [language, voice, translation && "Translate to " + translation]
     .filter(Boolean).join(" · ");
 }
@@ -866,7 +868,7 @@ async function loadSettings() {
   $("voice-engine-select").querySelector('[value="browser"]').textContent = s.local_only
     ? "On-device voice" : "Free Browser Voice (may use internet)";
   if (s.local_only) {
-    pill.textContent = "Local only";
+    pill.textContent = (window.deskTab ? "Gemini off" : "Local only");
     pill.className = "status-pill status-ok";
     $("voice-engine-select").value = "browser";
   } else if (s.api_key_configured) {
@@ -879,6 +881,12 @@ async function loadSettings() {
     $("voice-engine-select").value = "browser";
   }
 
+  if (window.deskTab) {
+    $("set-api-key").closest(".field").querySelector("span").textContent =
+      {shared:"Shared key in use · Personal key optional", personal:"Personal key in use", none:"No key configured"}[s.key_source];
+    $("btn-clear-key").disabled = s.key_source !== "personal";
+    $("btn-clear-key").textContent = "Remove personal key";
+  }
   $("set-api-key").value = s.api_key_masked || "";
   $("set-court-name").value = s.court_name || "";
   $("set-court-level").value = s.court_level || "District & Sessions Court";
@@ -930,7 +938,7 @@ async function clearApiKey() {
     $("set-api-key").value = "";
     $("key-test-feedback").classList.add("hidden");
     await loadSettings();
-    showToast("Gemini API key removed. Switched to Free Browser Voice.");
+    showToast(window.deskTab ? "Personal key removed." : "Gemini API key removed. Switched to Free Browser Voice.");
   } catch (err) {
     showToast(err.message, true);
   }
@@ -1177,7 +1185,7 @@ async function startGeminiLiveMic(mode) {
     recordClip(stream);
 
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const ws = new WebSocket(`${proto}//${location.host}/ws/live-transcribe`);
+    const ws = new WebSocket(`${proto}//${location.host}/ws/live-transcribe${tabQuery ? "?"+tabQuery : ""}`);
     state.ws = ws;
 
     ws.onopen = async () => {
@@ -1747,7 +1755,7 @@ async function transcribeUploadedAudio() {
     fd.append("diarize", $("audio-diarize-check").checked ? "true" : "false");
     fd.append("language_code", getDictationLanguage());
 
-    const res = await fetch("/api/transcribe-audio", { method: "POST", body: fd });
+    const res = await fetch("/api/transcribe-audio", { method: "POST", headers:tabHeaders, body: fd });
     const data = await res.json();
     if (!res.ok || !data.ok) {
       throw new Error(data.error || "Could not transcribe audio file.");
@@ -1859,7 +1867,7 @@ async function runDraftOrder() {
 async function downloadExportedFile(endpoint, payload, fallbackFilename) {
   const res = await fetch(endpoint, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { ...tabHeaders, "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!res.ok) {

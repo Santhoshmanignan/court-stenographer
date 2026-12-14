@@ -1,0 +1,415 @@
+"""Hosted entry point. Desktop lock and local data are never mounted here."""
+
+import asyncio
+import hashlib
+import os
+import secrets
+import re
+import tempfile
+import zlib
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx
+import psycopg
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from starlette.applications import Starlette
+from starlette.responses import HTMLResponse, JSONResponse, Response
+from starlette.routing import Mount, Route, WebSocketRoute
+from starlette.staticfiles import StaticFiles
+
+from . import main, storage
+
+HERE = Path(__file__).parent
+COOKIE = "__Host-court"
+AI = {
+    "/api/test-model",
+    "/api/settings/test-key",
+    "/api/transcribe-audio",
+    "/api/format-transcript",
+    "/api/draft-document",
+    "/ws/live-transcribe",
+}
+
+
+def database():
+    return psycopg.AsyncConnection.connect(
+        os.environ["DATABASE_URL"], prepare_threshold=None, connect_timeout=10
+    )
+
+
+@asynccontextmanager
+async def lifespan(app):
+    for name in ("SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "DESK_KEY"):
+        if not os.getenv(name):
+            raise RuntimeError(f"Missing {name}")
+    AESGCM(bytes.fromhex(os.environ["DESK_KEY"]))
+    async with await database() as db:
+        await db.execute((HERE / "schema.sql").read_text())
+    yield
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def error(message, status=400):
+    return JSONResponse({"error": message}, status)
+
+
+async def provider(path, body, token=None):
+    headers = {"apikey": os.environ["SUPABASE_PUBLISHABLE_KEY"]}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    async with httpx.AsyncClient(timeout=15) as client:
+        result = await client.request(
+            "PUT" if token else "POST",
+            os.environ["SUPABASE_URL"].rstrip("/") + "/auth/v1/" + path,
+            headers=headers,
+            json=body,
+        )
+        result.raise_for_status()
+        return result.json() if result.content else {}
+
+
+async def account(request):
+    if int(request.headers.get("content-length", "-1")) not in range(1, 8193):
+        return error("Invalid request.")
+    action = request.path_params["action"]
+    data = await request.json()
+    email = str(data.get("email", "")).strip()
+    password = str(data.get("password", ""))
+    credentials = {"email": email, "password": password}
+    try:
+        if action == "recover":
+            await provider("recover", {"email": email})
+            return JSONResponse({"message": "Check your email for a recovery code."})
+        if action in ("signup", "reset") and len(password) < 12:
+            return error("Use at least 12 characters.")
+        if action == "signup":
+            await provider("signup", credentials)
+            return JSONResponse(
+                {"message": "Check your email to confirm, then sign in."}
+            )
+        if action == "reset":
+            result = await provider(
+                "verify", {"email": email, "token": data["code"], "type": "recovery"}
+            )
+            await provider("user", {"password": password}, result["access_token"])
+            async with await database() as db:
+                await db.execute(
+                    "DELETE FROM desk.sessions WHERE owner=%s", (result["user"]["id"],)
+                )
+            return JSONResponse({"message": "Password changed. Sign in again."})
+        if action != "login":
+            return error("Unknown action.")
+        user = (await provider("token?grant_type=password", credentials))["user"]
+    except (httpx.HTTPError, KeyError):
+        return error("Check your details, email confirmation or code and try again.")
+    if not user.get("email_confirmed_at"):
+        return error("Confirm your email first.")
+    token = secrets.token_urlsafe(32)
+    async with await database() as db:
+        await db.execute(
+            "DELETE FROM desk.sessions WHERE touched < now()-interval '15 minutes' OR created < now()-interval '12 hours'"
+        )
+        await db.execute(
+            "INSERT INTO desk.sessions(token,owner,email) VALUES(%s,%s,%s)",
+            (digest(token), user["id"], user["email"]),
+        )
+    response = JSONResponse({"ok": True})
+    response.set_cookie(
+        COOKIE, token, secure=True, httponly=True, samesite="strict", max_age=43200
+    )
+    return response
+
+
+async def identify(request):
+    token = digest(request.cookies.get(COOKIE, ""))
+    async with await database() as db:
+        # Polls check validity without extending idle sessions.
+        touch = "touched" if request.url.path == "/api/access" else "now()"
+        cursor = await db.execute(
+            f"""UPDATE desk.sessions SET touched={touch}
+            WHERE token=%s AND touched>now()-interval '15 minutes'
+            AND created>now()-interval '12 hours' RETURNING owner,email""",
+            (token,),
+        )
+        row = await cursor.fetchone()
+    if row:
+        request.state.owner, request.state.email = row
+        request.state.tab = digest(token)
+        return True
+    return False
+
+
+async def index(request):
+    if COOKIE not in request.cookies or not await identify(request):
+        return HTMLResponse((HERE / "login.html").read_text())
+    page = (main.STATIC_DIR / "index.html").read_text()
+    page = page.replace(
+        '<script src="/static/app.js">',
+        f'<script>window.deskTab="{request.state.tab}"</script><script src="/static/app.js">',
+    )
+    page = page.replace("on this computer", "in your cloud account").replace(
+        "on this PC", "in your cloud account"
+    )
+    page = page.replace(
+        "Local only keeps new dictation and document processing in your cloud account.",
+        "Disabling Gemini still saves work to your cloud account.",
+    )
+    page = page.replace(
+        "> Local only</label>", "> Disable Gemini (cloud saving stays on)</label>"
+    )
+    page = re.sub(
+        r"Paste your Gemini API key once below[^\n]+",
+        "Leave this blank to use the shared key. A personal key is encrypted in your cloud account and overrides the shared key.",
+        page,
+    )
+    page = page.replace(
+        "Gemini AI Setup (One-Time)", "Gemini AI · Optional personal key"
+    )
+    page = page.replace(
+        "Keep audio for this case in your cloud account",
+        "Save audio to your cloud account (8 MB per clip)",
+    )
+    return HTMLResponse(page)
+
+
+async def access(request):
+    if request.method == "POST":
+        if (await request.json()).get("action") != "lock":
+            return error("Use your account password.")
+        async with await database() as db:
+            await db.execute(
+                "DELETE FROM desk.sessions WHERE token=%s",
+                (digest(request.cookies[COOKIE]),),
+            )
+        result = JSONResponse({"ok": True})
+        result.delete_cookie(COOKIE, secure=True, httponly=True, samesite="strict")
+        return result
+    return JSONResponse(
+        {"enabled": True, "locked": False, "email": request.state.email}
+    )
+
+
+async def reserve(owner):
+    # Count attempts, including failed calls. The global ceiling also covers new accounts.
+    async with await database() as db:
+        for name, limit in ((str(owner), 60), ("all", 300)):
+            cursor = await db.execute(
+                """INSERT INTO desk.usage(account,calls) VALUES(%s,1)
+                ON CONFLICT(account,day) DO UPDATE SET calls=desk.usage.calls+1
+                WHERE desk.usage.calls < %s RETURNING calls""",
+                (name, limit),
+            )
+            if not await cursor.fetchone():
+                await db.rollback()
+                return False
+    return True
+
+
+@asynccontextmanager
+async def files(request, root, write):
+    owner = request.state.owner
+    cipher = AESGCM(bytes.fromhex(os.environ["DESK_KEY"]))
+    async with await database() as db:
+        if write:
+            await db.execute(
+                "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (str(owner),)
+            )
+        path = request.url.path
+        if path == "/api/clips":
+            folder = "workspaces/" + digest(request.query_params.get("case", "")) + "/%"
+            pattern = "path LIKE %s AND path NOT LIKE '%%.json'"
+        elif (
+            path in AI
+            or path == "/api/settings"
+            and not write
+            or path.startswith("/api/export")
+        ):
+            folder, pattern = "settings.json", "path=%s"
+        elif path == "/api/workspace":
+            folder = (
+                "workspaces/"
+                + digest(request.query_params.get("case", ""))
+                + "/draft.json"
+            )
+            pattern = "path=%s"
+        else:
+            folder, pattern = "workspaces/%", "path NOT LIKE %s"
+        rows = await db.execute(
+            "SELECT path,content FROM desk.files WHERE owner=%s AND " + pattern,
+            (owner, folder),
+        )
+        previous = {}
+        for name, blob in await rows.fetchall():
+            target = root / name
+            if not target.resolve().is_relative_to(root):
+                raise ValueError("Unexpected path")
+            target.parent.mkdir(exist_ok=True, parents=True)
+            data = zlib.decompress(
+                cipher.decrypt(blob[:12], blob[12:], f"{owner}/{name}".encode())
+            )
+            target.write_bytes(data)
+            previous[name] = hashlib.sha256(data).digest()
+        if not write:
+            await db.close()
+        yield
+        if not write:
+            return
+        for prefix in ("cases-", "documents-"):
+            for old in sorted((root / "backups").glob(prefix + "*.json"))[:-20]:
+                old.unlink()
+        for item in root.rglob("*"):
+            if not item.is_file():
+                continue
+            name = item.relative_to(root).as_posix()
+            data = item.read_bytes()
+            if previous.pop(name, None) == hashlib.sha256(data).digest():
+                continue
+            nonce = os.urandom(12)
+            blob = nonce + cipher.encrypt(
+                nonce, zlib.compress(data), f"{owner}/{name}".encode()
+            )
+            await db.execute(
+                """INSERT INTO desk.files VALUES(%s,%s,%s)
+                ON CONFLICT(owner,path) DO UPDATE SET content=excluded.content""",
+                (owner, name, blob),
+            )
+        for name in previous:
+            await db.execute(
+                "DELETE FROM desk.files WHERE owner=%s AND path=%s", (owner, name)
+            )
+        size = await db.execute(
+            "SELECT sum(octet_length(content)) FROM desk.files WHERE owner=%s", (owner,)
+        )
+        if ((await size.fetchone())[0] or 0) > 32 * 1024**2:
+            raise StorageFull()
+
+
+class StorageFull(Exception):
+    pass
+
+
+def guarded(endpoint):
+    async def handle(request):
+        ws = request.scope["type"] == "websocket"
+        tab = request.headers.get("x-desk-tab") or request.query_params.get("tab")
+        if not await identify(request) or tab != request.state.tab:
+            return (
+                await request.close(code=1008) if ws else error("Sign in again.", 401)
+            )
+        path = request.url.path
+        if not ws and request.method == "POST":
+            limit = (
+                8 * 1024**2
+                if path in ("/api/clips", "/api/transcribe-audio")
+                else 1024**2
+            )
+            if int(request.headers.get("content-length", "-1")) not in range(limit + 1):
+                return error(
+                    f"Choose a smaller upload (maximum {limit // 1024**2} MB).", 413
+                )
+        if path == "/api/access":
+            return await access(request)
+        if path == "/api/keepalive":
+            return JSONResponse({"ok": True})
+        write = (
+            not ws
+            and request.method in ("POST", "DELETE")
+            and path.startswith(
+                (
+                    "/api/cases",
+                    "/api/documents",
+                    "/api/revisions",
+                    "/api/workspace",
+                    "/api/clips",
+                    "/api/settings",
+                )
+            )
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            token = storage.web_root.set(root)
+            try:
+                async with files(request, root, write and path not in AI):
+                    if path in AI:
+                        settings = storage.get_settings_raw()
+                        if (
+                            not settings["local_only"]
+                            and not settings["gemini_api_key"]
+                            and settings["resolved_api_key"]
+                        ):
+                            if not await reserve(request.state.owner):
+                                return (
+                                    await request.close(code=1008)
+                                    if ws
+                                    else error("Shared daily AI limit reached.", 429)
+                                )
+                    if ws:
+                        try:
+                            return await asyncio.wait_for(endpoint(request), 900)
+                        except TimeoutError:
+                            return
+                    result = await endpoint(request)
+                    if "x-saved-path" in result.headers:
+                        del result.headers["x-saved-path"]
+                    return result
+            except StorageFull:
+                return error(
+                    "32 MB account limit reached. Remove recordings before saving.", 413
+                )
+            finally:
+                storage.web_root.reset(token)
+
+    return handle
+
+
+class Guard:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        headers = dict(scope["headers"])
+        origin = headers.get(b"origin")
+        ws = scope["type"] == "websocket"
+        if (
+            ws or scope["method"] not in ("GET", "HEAD") or origin
+        ) and origin != b"https://" + headers.get(b"host", b""):
+            if ws:
+                return await send({"type": "websocket.close", "code": 1008})
+            return await error("Invalid origin.", 403)(scope, receive, send)
+
+        async def secure(message):
+            if message["type"] == "http.response.start":
+                message["headers"].extend(
+                    [
+                        (b"cache-control", b"no-store"),
+                        (b"x-frame-options", b"DENY"),
+                        (b"referrer-policy", b"no-referrer"),
+                        (b"x-content-type-options", b"nosniff"),
+                    ]
+                )
+            await send(message)
+
+        await self.app(scope, receive, secure)
+
+
+routes = [
+    Route("/", index),
+    Route("/account/{action}", account, methods=["POST"]),
+    Route("/ready", lambda request: Response("OK")),
+    Mount("/static", StaticFiles(directory=main.STATIC_DIR)),
+]
+for route in main.routes:
+    if isinstance(route, WebSocketRoute):
+        routes.append(WebSocketRoute(route.path, guarded(route.endpoint)))
+    elif isinstance(route, Route) and route.path.startswith("/api/"):
+        routes.append(
+            Route(route.path, guarded(route.endpoint), methods=list(route.methods))
+        )
+app = Starlette(routes=routes, lifespan=lifespan)
+app.add_middleware(Guard)

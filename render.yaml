@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: court-stenographer
+    runtime: python
+    plan: free
+    buildCommand: python -m pip install -r requirements-web.txt
+    startCommand: python -m uvicorn app.web:app --host 0.0.0.0 --port $PORT --no-access-log --ws-max-size 2097152
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.12"
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: DESK_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

@@ -22,7 +22,7 @@ failed_attempts = []
 
 
 def enabled():
-    return (storage.DATA_DIR / "lock.json").is_file()
+    return (storage.current_path(storage.DATA_DIR) / "lock.json").is_file()
 
 
 def seal(data):
@@ -54,8 +54,8 @@ def derive(pin, salt):
 def migrate():
     paths = [storage.SETTINGS_FILE, storage.CASES_FILE, storage.DOCUMENTS_FILE]
     paths.extend(storage.DATA_DIR.glob("*before-restore-*.json"))
-    paths.extend((storage.DATA_DIR / "backups").glob("*.json"))
-    paths.extend((storage.DATA_DIR / "workspaces").glob("*/*"))
+    paths.extend((storage.current_path(storage.DATA_DIR) / "backups").glob("*.json"))
+    paths.extend((storage.current_path(storage.DATA_DIR) / "workspaces").glob("*/*"))
     for path in paths:
         if path.is_symlink() or not path.is_file() or path.name == "lock.json":
             continue
@@ -93,7 +93,7 @@ async def access(request):
         result.delete_cookie("desk_session")
         return result
     pin = str(body.get("pin", ""))
-    path = storage.DATA_DIR / "lock.json"
+    path = storage.current_path(storage.DATA_DIR) / "lock.json"
     setup = body.get("action") == "enable"
     if setup == enabled():
         return JSONResponse({"error": "Refresh the desk before continuing."}, 409)

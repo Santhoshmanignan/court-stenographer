@@ -17,7 +17,7 @@ from . import storage, protection, gemini_service as gemini
 
 def workspace_dir(case_id):
     name = hashlib.sha256(case_id.encode()).hexdigest()
-    directory = storage.DATA_DIR / "workspaces" / name
+    directory = storage.current_path(storage.DATA_DIR) / "workspaces" / name
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 

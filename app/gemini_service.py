@@ -139,7 +139,7 @@ def _friendly_error(exc: Exception) -> str:
         return "Gemini rate limit reached. Please wait a few seconds and try again."
     if "connect" in lower or "network" in lower or "timeout" in lower or "dns" in lower:
         return "Could not reach Gemini over the internet. Check your internet connection or use Offline Mode."
-    return f"Gemini service returned an error: {msg}"
+    return "Gemini service returned an error. Please retry."
 
 
 def test_api_key(api_key: str) -> dict[str, Any]:

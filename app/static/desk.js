@@ -120,7 +120,7 @@ async function switchCase(id, initial = false) {
     stopReadAloud();
     selectCaseById(id);
     restoreWorkspace(draft);
-    localStorage.setItem("desk_last_case", id);
+    localStorage.setItem("desk_last_case"+(window.deskTab || ""), id);
     return true;
   } catch (error) {
     report(error);
@@ -322,7 +322,7 @@ async function loadClips() {
     const url = endpoints("clips",id) + "&name=" + encodeURIComponent(name);
     player.controls = true;
     player.preload = "none";
-    player.src = url;
+    player.src = url + (tabQuery ? "&"+tabQuery : "");
     const remove = document.createElement("button");
     remove.className = "btn btn-outline btn-sm";
     remove.textContent = "Delete recording";
@@ -346,7 +346,7 @@ function recordClip(stream) {
     recorder.onstop = async () => {
       if (!chunks.length) return;
       try {
-        const result = await fetch(url,{method:"POST",body:new Blob(chunks,{type:recorder.mimeType})});
+        const result = await fetch(url,{method:"POST",headers:tabHeaders,body:new Blob(chunks,{type:recorder.mimeType})});
         if (!result.ok) throw new Error("Audio could not be retained. Check disk space and recording length.");
         await loadClips();
       } catch (error) { report(error); }
@@ -430,7 +430,11 @@ function bindPreferences() {
 async function lockDesk() {
   if (state.isRecording || state.micStarting) stopDictation("Desk locked.");
   stopReadAloud();
-  try { await flushDraft(); } catch (error) { report(error); }
+  try { await flushDraft(); } catch (error) {
+    report(error);
+    if (window.deskTab && Date.now()-lastActivity < 900000 &&
+        !confirm("Your last changes could not be saved. Sign out anyway?")) return;
+  }
   dirty = false;
   document.body.inert = true;
   document.body.style.visibility = "hidden";
@@ -443,6 +447,12 @@ function bindProtection() {
   $("lock-now").onclick = lockDesk;
   $("enable-protection").classList.toggle("hidden",access.enabled);
   $("protection-status").textContent = access.enabled ? "Encryption enabled. Desk locks after 15 minutes of inactivity." : "";
+  if (window.deskTab) {
+    $("lock-now").textContent = "Sign out";
+    $("lock-now").title = access.email;
+    $("protection-status").textContent = access.email + " · Signs out after 15 minutes of inactivity.";
+    $("protection-status").closest("details").querySelector("p:last-child").hidden = true;
+  }
   $("enable-lock").onclick = async () => {
     const pin = $("new-pin").value;
     if (pin !== $("confirm-pin").value || pin.length < 8) return showToast("Enter matching PINs of at least eight characters.",true);
@@ -539,10 +549,10 @@ async function startDesk() {
   }
   await init();
   bindDesk();
-  const last = localStorage.getItem("desk_last_case");
+  const last = localStorage.getItem("desk_last_case"+(window.deskTab || ""));
   const id = state.cases.some(c=>c.id===last) ? last : "";
   if (!await switchCase(id,true)) return;
-  if (!id && !version) {
+  if (!window.deskTab && !id && !version) {
     for (const [key,field] of [["steno_draft_order",fields[0]],["steno_draft_dictation",fields[2]]]) {
       const previous = localStorage.getItem(key);
       if (previous) {
@@ -552,5 +562,8 @@ async function startDesk() {
       }
     }
   }
+}
+if (window.deskTab) {
+  window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 }
 startDesk().catch(report);

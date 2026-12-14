@@ -1,5 +1,8 @@
 # Court Stenographer Desk
 
+For the hosted family pilot, see [Web setup and privacy limits](WEB.md).
+
+
 A simple, big-button **Personal Stenographer for an Hon'ble Judge in India** — built for non-technical users, supporting **English, Hindi (Devanagari), and Telugu**, **Word (`.docx`) / Plain Text (`.txt`) / Print-PDF** export, and modular **Antigravity Agent Skills** inside `.agents/skills/`.
 
 ---
