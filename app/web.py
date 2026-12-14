@@ -63,7 +63,7 @@ async def provider(path, body, token=None):
         headers["Authorization"] = "Bearer " + token
     async with httpx.AsyncClient(timeout=15) as client:
         result = await client.request(
-            "PUT" if token else "POST",
+            ("GET" if body is None else "PUT") if token else "POST",
             os.environ["SUPABASE_URL"].rstrip("/") + "/auth/v1/" + path,
             headers=headers,
             json=body,
@@ -83,7 +83,11 @@ async def account(request):
     try:
         if action == "recover":
             await provider("recover", {"email": email})
-            return JSONResponse({"message": "Check your email for a recovery code."})
+            return JSONResponse(
+                {
+                    "message": "Open the reset link in your email or enter the recovery code below."
+                }
+            )
         if action in ("signup", "reset") and len(password) < 12:
             return error("Use at least 12 characters.")
         if action == "signup":
@@ -92,13 +96,27 @@ async def account(request):
                 {"message": "Check your email to confirm, then sign in."}
             )
         if action == "reset":
-            result = await provider(
-                "verify", {"email": email, "token": data["code"], "type": "recovery"}
-            )
-            await provider("user", {"password": password}, result["access_token"])
+            token = data.get("recovery_token")
+            if token:
+                if (
+                    not isinstance(token, str)
+                    or not token.isascii()
+                    or not token.isprintable()
+                ):
+                    return error("Invalid recovery link.")
+                user = await provider("user", None, token)
+                if user["email"].casefold() != email.casefold():
+                    return error("Enter the email address that received the link.")
+            else:
+                result = await provider(
+                    "verify",
+                    {"email": email, "token": data["code"], "type": "recovery"},
+                )
+                token = result["access_token"]
+            updated = await provider("user", {"password": password}, token)
             async with await database() as db:
                 await db.execute(
-                    "DELETE FROM desk.sessions WHERE owner=%s", (result["user"]["id"],)
+                    "DELETE FROM desk.sessions WHERE owner=%s", (updated["id"],)
                 )
             return JSONResponse({"message": "Password changed. Sign in again."})
         if action != "login":

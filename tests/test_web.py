@@ -23,8 +23,8 @@ def test_private_desks(tmp_path, monkeypatch):
         if path in ("signup", "recover"):
             return {}
         if path == "user":
-            assert token == "verified"
-            return {}
+            assert token in ("verified", "link")
+            return {"id": users["first"], "email": "first"}
         if path == "verify":
             assert data["type"] == "recovery"
             return {"user": {"id": users[data["email"]]}, "access_token": "verified"}
@@ -65,6 +65,14 @@ def test_private_desks(tmp_path, monkeypatch):
         assert client.post(
             "/account/reset", json={**credentials, "code": "123456"}
         ).is_success
+        assert client.get("/api/settings").status_code == 401
+        login("first")
+        reset = {**credentials, "recovery_token": "link"}
+        assert (
+            client.post("/account/reset", json={**reset, "email": "second"}).status_code
+            == 400
+        )
+        assert client.post("/account/reset", json=reset).is_success
         assert client.get("/api/settings").status_code == 401
         tab = login("first")
         assert client.get("/api/access").json()["email"] == "first"

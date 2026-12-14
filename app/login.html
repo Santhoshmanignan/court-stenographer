@@ -29,27 +29,33 @@ nav{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:15px}p{f
 </form>
 </main>
 <script>
+const fragment=new URLSearchParams(location.hash.slice(1));
+let recovery=fragment.get('type')==='recovery' && fragment.get('access_token');
 if(location.hash) history.replaceState(null,'','/');
 const form=document.querySelector('form'), statusBox=document.querySelector('#notice');
-const labels={signup:'Create account',login:'Sign in',recover:'Send recovery code',reset:'Reset password'};
+const labels={signup:'Create account',login:'Sign in',recover:'Send reset email',reset:'Reset password'};
 let mode='login';
 function select(action){
   mode=action;
+  if(mode!=='reset') recovery=null;
   form.querySelector('h2').textContent=form.querySelector('#submit').textContent=labels[action];
   form.querySelectorAll('[data-action]').forEach(b=>b.hidden=(b.dataset.action==='login')===(mode==='login'));
   for(const name of ['code','password']){
     const input=form.elements[name];
     input.value='';
-    input.disabled=input.parentElement.hidden=name==='code'?mode!=='reset':mode==='recover';
+    input.disabled=input.parentElement.hidden=name==='code'?mode!=='reset'||Boolean(recovery):mode==='recover';
     input.required=!input.disabled;
   }
   form.elements.password.autocomplete=mode==='login'?'current-password':'new-password';
   statusBox.textContent=['signup','reset'].includes(mode)?'Use at least 12 characters.':'';
 }
+if(recovery) select('reset');
 form.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>select(b.dataset.action));
 form.onsubmit=async event=>{
   event.preventDefault();
-  const body=JSON.stringify(Object.fromEntries(new FormData(form)));
+  const fields=Object.fromEntries(new FormData(form));
+  if(recovery) fields.recovery_token=recovery;
+  const body=JSON.stringify(fields);
   form.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
     const res=await fetch('/account/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body});

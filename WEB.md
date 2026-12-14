@@ -5,7 +5,7 @@ Deploy this branch separately from the desktop launcher. Use fictional cases unt
 ## Supabase
 
 1. Create a dedicated Supabase project. Enable email/password signup with email confirmation. Configure custom SMTP for family addresses. The default mail service can restrict delivery to project team members.
-2. Under Authentication → Email Templates → Reset Password include the code `{{ .Token }}` in the email body. The sign-in page accepts this code and a new password.
+2. Default Supabase password reset links work with the Site URL set below. Optionally, with custom SMTP, under Authentication → Email Templates → Reset Password include the code `{{ .Token }}` in the email body. The sign-in page accepts this code and a new password.
 3. Copy the project URL, publishable key and PostgreSQL connection URI from Connect. Use the IPv4 session pooler with the database password URL-encoded and SSL enabled (`?sslmode=require`). Keep the URI private. The first start creates a private desk schema and three tables. Use a dedicated database role with schema creation and ownership rights, never expose database credentials to browsers.
 
 ## Render
