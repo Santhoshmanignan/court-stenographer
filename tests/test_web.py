@@ -160,3 +160,59 @@ def test_auth_errors(monkeypatch, action, code, status, message):
     )
     assert result.status_code == status
     assert message in result.json()["error"]
+
+
+def test_username_desks(tmp_path, monkeypatch):
+    server = pgserver.get_server(tmp_path / "pg")
+    for key, value in {
+        "DATABASE_URL": server.get_uri(),
+        "SUPABASE_URL": "https://example.test",
+        "SUPABASE_PUBLISHABLE_KEY": "test",
+        "DESK_KEY": "ef" * 32,
+    }.items():
+        monkeypatch.setenv(key, value)
+
+    async def no_email(*args):
+        raise AssertionError("Username flow must never send email")
+
+    monkeypatch.setattr(web, "provider", no_email)
+    origin = "https://desk.test"
+    with TestClient(web.app, base_url=origin, headers={"Origin": origin}) as client:
+
+        def request(action, name="Judge_1", pw="example pass 123"):
+            return client.post(
+                "/account/" + action, json={"username": name, "password": pw}
+            )
+
+        def login(name):
+            assert request("login", name).json()["ok"]
+            client.headers["X-Desk-Tab"] = re.search(
+                'window.deskTab="(.*?)"', client.get("/").text
+            )[1]
+
+        assert request("signup", "first@example.test").status_code == 400
+        assert request("signup").is_success
+        assert request("signup", "judge_1").status_code == 409
+        assert request("recover").status_code == 400
+        assert request("login", pw="wrong password").status_code == 400
+        login("judge_1")
+        assert (
+            client.get("/api/settings").json()["text_model"] == "gemini-3.5-flash-lite"
+        )
+        assert client.post("/api/documents", json={"id": "sample"}).is_success
+        assert client.post("/api/access", json={"action": "lock"}).is_success
+        assert request("signup", "another").is_success
+        login("another")
+        assert client.get("/api/documents").json()["documents"] == []
+        login("JUDGE_1")
+        assert client.get("/api/documents").json()["documents"][0]["id"] == "sample"
+        with psycopg.connect(server.get_uri()) as db:
+            assert (
+                db.execute("SELECT password_hash FROM desk.usernames")
+                .fetchone()[0]
+                .startswith("$argon2id$")
+            )
+            db.execute(
+                "UPDATE desk.auth_limits SET attempts=10 WHERE bucket='login:judge_1'"
+            )
+        assert request("login").status_code == 429

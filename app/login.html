@@ -17,7 +17,8 @@ nav{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:15px}p{f
 <header><small>⚖ &nbsp; PRIVATE WORKSPACE</small><h1>Court Stenographer</h1></header>
 <form>
 <h2>Sign in</h2>
-<label>Email address<input type="email" name="email" required autocomplete="email"></label>
+<label><span id="identity">Email or username</span><input type="text" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+<p id="account-help" hidden>Use an email address for recovery, or a username for instant access. Usernames use 3–32 letters A–Z, numbers or underscores. <strong>Username passwords cannot be reset by email.</strong> Save yours securely.</p>
 <label hidden>Recovery code<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
 <button id="submit">Sign in</button>
@@ -37,6 +38,11 @@ const labels={signup:'Create account',login:'Sign in',recover:'Send reset email'
 let mode='login';
 function select(action){
   mode=action;
+  const emailOnly=mode==='recover'||mode==='reset';
+  form.elements.email.type=emailOnly?'email':'text';
+  document.querySelector('#identity').textContent=emailOnly?'Email address':'Email or username';
+  document.querySelector('#account-help').hidden=mode!=='signup';
+  if(emailOnly && !form.elements.email.value.includes('@')) form.elements.email.value='';
   if(mode!=='reset') recovery=null;
   form.querySelector('h2').textContent=form.querySelector('#submit').textContent=labels[action];
   form.querySelectorAll('[data-action]').forEach(b=>b.hidden=(b.dataset.action==='login')===(mode==='login'));
@@ -47,13 +53,17 @@ function select(action){
     input.required=!input.disabled;
   }
   form.elements.password.autocomplete=mode==='login'?'current-password':'new-password';
-  statusBox.textContent=['signup','reset'].includes(mode)?'Use at least 12 characters.':mode==='login'?'Each person needs a separate account. New here? Choose Create account.':'';
+  statusBox.textContent=['signup','reset'].includes(mode)?'Use at least 12 characters.':mode==='login'?'Each person needs a separate account. New here? Choose Create account.':'Only email accounts support password recovery.';
 }
 select(recovery?'reset':'login');
 form.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>select(b.dataset.action));
 form.onsubmit=async event=>{
   event.preventDefault();
   const fields=Object.fromEntries(new FormData(form));
+  if(['signup','login'].includes(mode) && !fields.email.includes('@')){
+    fields.username=fields.email.trim();
+    delete fields.email;
+  }
   if(recovery) fields.recovery_token=recovery;
   const body=JSON.stringify(fields);
   form.querySelectorAll('button').forEach(b=>b.disabled=true);

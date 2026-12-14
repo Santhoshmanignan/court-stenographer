@@ -34,3 +34,7 @@ Deploy this branch separately from the desktop launcher. Use fictional cases unt
 ## Test locally
 
 Use Python 3.12 in a virtual environment. Install with `python -m pip install -r requirements-web.txt pytest pgserver` and run `python -m pytest -q`. The web test uses disposable PostgreSQL with simulated Supabase authentication and Gemini. Without pgserver it skips.
+
+## Username accounts
+
+Select Create account and enter a username instead of an email address. Usernames are case-insensitive and use 3–32 ASCII letters, digits or underscores. Passwords must be 12–256 characters. Keep the password in a password manager. These accounts have no email verification or password recovery and are independent of existing email accounts. Username accounts use private PostgreSQL tables and Argon2id password hashes. They do not appear in Supabase Auth's email user list. Open registration allows anyone to use the shared Gemini quota within the app limits.

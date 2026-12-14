@@ -10,6 +10,8 @@ import zlib
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 import httpx
 import psycopg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -72,6 +74,69 @@ async def provider(path, body, token=None):
         return result.json() if result.content else {}
 
 
+passwords = PasswordHasher(parallelism=1)
+password_slots = asyncio.Semaphore(2)
+dummy_hash = passwords.hash(secrets.token_hex(32))
+
+
+async def username_account(action, name, password):
+    if action not in ("login", "signup"):
+        return error("Username accounts have no email recovery.")
+    if not isinstance(name, str) or not re.fullmatch(
+        r"[A-Za-z0-9_]{3,32}", name.strip()
+    ):
+        return error("Use 3–32 letters A–Z, numbers or underscores for your username.")
+    name = name.strip().lower()
+    if not 12 <= len(password) <= 256:
+        return error("Use a password of 12–256 characters.")
+    # Enforce shared and per-name limits across workers before expensive hashing.
+    async with await database() as db:
+        await db.execute("DELETE FROM desk.auth_limits WHERE expires <= now()")
+        for bucket, limit in [
+            (action, 20 if action == "signup" else 100),
+            (action + ":" + name, 10),
+        ]:
+            row = await db.execute(
+                """INSERT INTO desk.auth_limits VALUES (%s,now()+interval '10 minutes',1)
+                ON CONFLICT(bucket) DO UPDATE SET attempts=desk.auth_limits.attempts+1
+                WHERE desk.auth_limits.attempts < %s RETURNING attempts""",
+                (bucket, limit),
+            )
+            if not await row.fetchone():
+                return error("Too many attempts. Wait 10 minutes and try again.", 429)
+        row = await db.execute(
+            "SELECT owner,password_hash FROM desk.usernames WHERE username=%s", (name,)
+        )
+        existing = await row.fetchone()
+    async with password_slots:
+        if action == "signup":
+            hashed = await asyncio.to_thread(passwords.hash, password)
+        else:
+            try:
+                await asyncio.to_thread(
+                    passwords.verify, existing[1] if existing else dummy_hash, password
+                )
+            except VerifyMismatchError:
+                return error(
+                    "Username or password incorrect. New here? Choose Create account."
+                )
+    if action == "signup":
+        async with await database() as db:
+            row = await db.execute(
+                """INSERT INTO desk.usernames(username,password_hash) VALUES (%s,%s)
+                ON CONFLICT DO NOTHING RETURNING owner""",
+                (name, hashed),
+            )
+            if not await row.fetchone():
+                return error("That username is taken. Choose another or sign in.", 409)
+        return JSONResponse(
+            {"message": "Username created. Sign in with your new password."}
+        )
+    if not existing:
+        return error("Username or password incorrect.")
+    return await start_session(existing[0], name)
+
+
 async def account(request):
     if int(request.headers.get("content-length", "-1")) not in range(1, 8193):
         return error("Invalid request.")
@@ -79,6 +144,8 @@ async def account(request):
     data = await request.json()
     email = str(data.get("email", "")).strip()
     password = str(data.get("password", ""))
+    if "username" in data:
+        return await username_account(action, data["username"], password)
     credentials = {"email": email, "password": password}
     try:
         if action == "recover":
@@ -133,7 +200,7 @@ async def account(request):
             response.status_code == 429 and "email rate limit" in response.text.lower()
         ):
             return error(
-                "Email sending limit reached. Check your inbox and spam folder. If no email arrived, wait an hour before trying again.",
+                "Email sending limit reached. Check your inbox and spam folder. Try again in an hour or create a separate username account.",
                 429,
             )
         if response.status_code == 429:
@@ -158,6 +225,10 @@ async def account(request):
         return error("Check your details, email confirmation or code and try again.")
     if not user.get("email_confirmed_at"):
         return error("Confirm your email first.")
+    return await start_session(user["id"], user["email"])
+
+
+async def start_session(owner, identifier):
     token = secrets.token_urlsafe(32)
     async with await database() as db:
         await db.execute(
@@ -165,7 +236,7 @@ async def account(request):
         )
         await db.execute(
             "INSERT INTO desk.sessions(token,owner,email) VALUES(%s,%s,%s)",
-            (digest(token), user["id"], user["email"]),
+            (digest(token), owner, identifier),
         )
     response = JSONResponse({"ok": True})
     response.set_cookie(
