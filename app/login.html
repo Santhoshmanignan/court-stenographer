@@ -47,9 +47,9 @@ function select(action){
     input.required=!input.disabled;
   }
   form.elements.password.autocomplete=mode==='login'?'current-password':'new-password';
-  statusBox.textContent=['signup','reset'].includes(mode)?'Use at least 12 characters.':'';
+  statusBox.textContent=['signup','reset'].includes(mode)?'Use at least 12 characters.':mode==='login'?'Each person needs a separate account. New here? Choose Create account.':'';
 }
-if(recovery) select('reset');
+select(recovery?'reset':'login');
 form.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>select(b.dataset.action));
 form.onsubmit=async event=>{
   event.preventDefault();

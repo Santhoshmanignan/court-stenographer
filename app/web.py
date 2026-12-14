@@ -122,6 +122,38 @@ async def account(request):
         if action != "login":
             return error("Unknown action.")
         user = (await provider("token?grant_type=password", credentials))["user"]
+    except httpx.HTTPStatusError as exc:
+        response = exc.response
+        try:
+            details = response.json()
+        except ValueError:
+            details = {}
+        code = details.get("error_code") if isinstance(details, dict) else None
+        if code == "over_email_send_rate_limit" or (
+            response.status_code == 429 and "email rate limit" in response.text.lower()
+        ):
+            return error(
+                "Email sending limit reached. Check your inbox and spam folder. If no email arrived, wait an hour before trying again.",
+                429,
+            )
+        if response.status_code == 429:
+            return error("Too many attempts. Please wait and try again later.", 429)
+        if code == "email_address_not_authorized":
+            return error(
+                "Email delivery is restricted. Ask the site owner to configure a custom email sender.",
+                403,
+            )
+        if code == "email_not_confirmed":
+            return error(
+                "Confirm your email before signing in. Check your spam folder too."
+            )
+        if code == "invalid_credentials":
+            return error(
+                "Email or password incorrect. If this is your first visit, choose Create account first."
+            )
+        if response.status_code >= 500:
+            return error("The account service is unavailable. Try again later.", 503)
+        return error("Check your email, password or recovery code and try again.")
     except (httpx.HTTPError, KeyError):
         return error("Check your details, email confirmation or code and try again.")
     if not user.get("email_confirmed_at"):

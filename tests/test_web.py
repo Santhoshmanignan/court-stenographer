@@ -3,6 +3,7 @@
 import re
 import uuid
 import pytest
+import httpx
 
 pgserver = pytest.importorskip("pgserver")
 import psycopg
@@ -77,6 +78,9 @@ def test_private_desks(tmp_path, monkeypatch):
         tab = login("first")
         assert client.get("/api/access").json()["email"] == "first"
         settings = client.get("/api/settings")
+        assert settings.json()["text_model"] == "gemini-3.5-flash-lite"
+        client.post("/api/settings", json={"text_model": "gemini-4-hydrogen"})
+        assert client.get("/api/settings").json()["text_model"] == "gemini-4-hydrogen"
         assert (
             settings.json()["key_source"] == "shared" and "secret" not in settings.text
         )
@@ -126,3 +130,33 @@ def test_private_desks(tmp_path, monkeypatch):
         assert client.post("/api/settings/test-key", json={}).status_code == 429
         assert client.post("/api/access", json={"action": "lock"}).is_success
         assert client.get(url).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "action,code,status,message",
+    [
+        ("signup", "over_email_send_rate_limit", 429, "Email sending limit"),
+        ("login", "invalid_credentials", 400, "Create account"),
+        ("login", "email_not_confirmed", 400, "Confirm your email"),
+        ("signup", "email_address_not_authorized", 403, "custom email sender"),
+    ],
+)
+def test_auth_errors(monkeypatch, action, code, status, message):
+    async def reject(*args):
+        response = httpx.Response(
+            status,
+            json={"error_code": code},
+            request=httpx.Request("POST", "https://example.test"),
+        )
+        response.raise_for_status()
+
+    monkeypatch.setattr(web, "provider", reject)
+    client = TestClient(
+        web.app, base_url="https://desk.test", headers={"Origin": "https://desk.test"}
+    )
+    result = client.post(
+        "/account/" + action,
+        json={"email": "sample@example.test", "password": "test-password"},
+    )
+    assert result.status_code == status
+    assert message in result.json()["error"]

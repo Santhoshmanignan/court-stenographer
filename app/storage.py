@@ -45,7 +45,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "default_language": "en-IN",
     "local_only": False,
     "templates": {},
-    "text_model": "gemini-4-hydrogen",
+    "text_model": "gemini-3.5-flash-lite",
     "font_size_mode": "large",
     "custom_abbreviations": [],
 }
@@ -234,6 +234,9 @@ def get_settings_raw() -> dict[str, Any]:
     ensure_storage()
     stored = _read_json(current_path(SETTINGS_FILE), {})
     merged = {**DEFAULT_SETTINGS, **stored}
+    # Older settings saved the Hydrogen default even without a user choice.
+    if stored.get("text_model") == "gemini-4-hydrogen" and not stored.get("model_selected"):
+        merged["text_model"] = DEFAULT_SETTINGS["text_model"]
     merged["custom_abbreviations"] = normalize_custom_abbreviations(
         merged.get("custom_abbreviations")
     )
@@ -303,6 +306,7 @@ def update_settings(updates: dict[str, Any]) -> dict[str, Any]:
 
     if updates.get("text_model") in ("gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-4-neon"):
         current["text_model"] = updates["text_model"]
+        current["model_selected"] = True
     if isinstance(updates.get("templates"), dict):
         current["templates"] = updates["templates"]
     if updates.get("protect_key") and current.get("gemini_api_key") and os.name == "nt":

@@ -21,7 +21,7 @@ from .legal_formatter import (
     normalize_doc_type,
 )
 
-TEXT_MODEL = "gemini-4-hydrogen"
+TEXT_MODEL = "gemini-3.5-flash-lite"
 FAST_MODEL = "gemini-3.5-flash-lite"
 TRANSCRIBE_MODEL = "gemini-3.5-transcribe"
 LIVE_TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live"
