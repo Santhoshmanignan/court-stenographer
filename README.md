@@ -7,6 +7,14 @@ A simple, big-button **Personal Stenographer for an Hon'ble Judge in India** —
 
 ---
 
+## Desktop downloads
+
+[Windows ZIP](https://raw.githubusercontent.com/Santhoshmanignan/court-stenographer/web-family/downloads/Court-Stenographer-Windows.zip) · [Ubuntu ZIP](https://raw.githubusercontent.com/Santhoshmanignan/court-stenographer/web-family/downloads/Court-Stenographer-Ubuntu.zip)
+
+Extract the archive and read **START HERE.txt**. Local files stay separate from web accounts. Desktop Gemini requires your own key.
+
+Maintainers can refresh both archives with `python scripts/package_desktop.py` after desktop changes.
+
 ## Installation Guide
 
 ### Windows (10 / 11)

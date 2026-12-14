@@ -143,9 +143,24 @@ async def identify(request):
     return False
 
 
+async def download(request):
+    from starlette.responses import FileResponse
+
+    filename = request.path_params["filename"]
+    if filename not in (
+        "Court-Stenographer-Windows.zip",
+        "Court-Stenographer-Ubuntu.zip",
+    ):
+        return Response(status_code=404)
+    return FileResponse(HERE.parent / "downloads" / filename, filename=filename)
+
+
 async def index(request):
+    downloads = (HERE / "downloads.html").read_text()
     if COOKIE not in request.cookies or not await identify(request):
-        return HTMLResponse((HERE / "login.html").read_text())
+        return HTMLResponse(
+            (HERE / "login.html").read_text().replace("</main>", downloads + "</main>")
+        )
     page = (main.STATIC_DIR / "index.html").read_text()
     page = page.replace(
         '<script src="/static/app.js">',
@@ -173,7 +188,8 @@ async def index(request):
         "Keep audio for this case in your cloud account",
         "Save audio to your cloud account (8 MB per clip)",
     )
-    return HTMLResponse(page)
+    marker = '<section id="tab-settings" class="tab-panel">'
+    return HTMLResponse(page.replace(marker, marker + downloads))
 
 
 async def access(request):
@@ -400,6 +416,7 @@ class Guard:
 
 routes = [
     Route("/", index),
+    Route("/downloads/{filename}", download),
     Route("/account/{action}", account, methods=["POST"]),
     Route("/ready", lambda request: Response("OK")),
     Mount("/static", StaticFiles(directory=main.STATIC_DIR)),
