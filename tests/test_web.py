@@ -30,6 +30,7 @@ def test_private_desks(tmp_path, monkeypatch):
             assert data["type"] == "recovery"
             return {"user": {"id": users[data["email"]]}, "access_token": "verified"}
         return {
+            "access_token": "verified",
             "user": {
                 "id": users[data["email"]],
                 "email": data["email"],
@@ -63,6 +64,10 @@ def test_private_desks(tmp_path, monkeypatch):
         assert client.post("/account/signup", json=credentials).is_success
         assert client.post("/account/recover", json={"email": "first"}).is_success
         login("first")
+        assert client.post("/api/change-password", json={
+            "current": "original password", "new": "changed password",
+            "confirm": "changed password",
+        }).is_success
         assert client.post(
             "/account/reset", json={**credentials, "code": "123456"}
         ).is_success
@@ -205,6 +210,17 @@ def test_username_desks(tmp_path, monkeypatch):
         login("another")
         assert client.get("/api/documents").json()["documents"] == []
         login("JUDGE_1")
+        assert "Change password" in client.get("/").text
+        change = {"current": "example pass 123", "new": "replacement123", "confirm": "replacement123"}
+        url = "/api/change-password"
+        assert client.post(url, json={**change, "current": "wrong"}).status_code == 400
+        assert client.post(url, json={**change, "confirm": "different"}).status_code == 400
+        assert client.post(url, json=change).is_success
+        assert request("login").status_code == 400
+        assert request("login", pw=change["new"]).is_success
+        client.headers["X-Desk-Tab"] = re.search(
+            'window.deskTab="(.*?)"', client.get("/").text
+        )[1]
         assert client.get("/api/documents").json()["documents"][0]["id"] == "sample"
         with psycopg.connect(server.get_uri()) as db:
             assert (

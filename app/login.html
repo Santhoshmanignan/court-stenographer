@@ -20,7 +20,8 @@ nav{display:flex;flex-wrap:wrap;justify-content:space-between;font-size:15px}p{f
 <label><span id="identity">Email or username</span><input type="text" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
 <p id="account-help" hidden>Use an email address for recovery, or a username for instant access. Usernames use 3–32 letters A–Z, numbers or underscores. <strong>Username passwords cannot be reset by email.</strong> Save yours securely.</p>
 <label hidden>Recovery code<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>
-<label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+<div><label for="login-password">Password</label><button type="button" style="float:right;padding:0" aria-controls="login-password">Show</button><input id="login-password" name="password" type="password" required autocomplete="current-password"></div>
+<script defer src="/static/passwords.js"></script>
 <button id="submit">Sign in</button>
 <nav><button type="button" data-action="signup">Create account</button>
 <button type="button" data-action="recover">Forgot password?</button>

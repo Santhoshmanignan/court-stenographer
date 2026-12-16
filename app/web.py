@@ -79,17 +79,7 @@ password_slots = asyncio.Semaphore(2)
 dummy_hash = passwords.hash(secrets.token_hex(32))
 
 
-async def username_account(action, name, password):
-    if action not in ("login", "signup"):
-        return error("Username accounts have no email recovery.")
-    if not isinstance(name, str) or not re.fullmatch(
-        r"[A-Za-z0-9_]{3,32}", name.strip()
-    ):
-        return error("Use 3–32 letters A–Z, numbers or underscores for your username.")
-    name = name.strip().lower()
-    if not 12 <= len(password) <= 256:
-        return error("Use a password of 12–256 characters.")
-    # Enforce shared and per-name limits across workers before expensive hashing.
+async def throttle(action, name):
     async with await database() as db:
         await db.execute("DELETE FROM desk.auth_limits WHERE expires <= now()")
         for bucket, limit in [
@@ -104,6 +94,77 @@ async def username_account(action, name, password):
             )
             if not await row.fetchone():
                 return error("Too many attempts. Wait 10 minutes and try again.", 429)
+
+
+async def change_password(request):
+    data = await request.json()
+    current, new = data.get("current"), data.get("new")
+    if not isinstance(current, str) or not 1 <= len(current) <= 256:
+        return error("Enter your current password.")
+    if not isinstance(new, str) or not 12 <= len(new) <= 256:
+        return error("Use a password of 12–256 characters.")
+    if new != data.get("confirm") or new == current:
+        return error("Choose a different password and enter it twice.")
+    owner = request.state.owner
+    blocked = await throttle("change", str(owner))
+    if blocked:
+        return blocked
+    async with await database() as db:
+        row = await db.execute(
+            "SELECT password_hash FROM desk.usernames WHERE owner=%s", (owner,)
+        )
+        local = await row.fetchone()
+    if local:
+        async with password_slots:
+            try:
+                await asyncio.to_thread(passwords.verify, local[0], current)
+            except VerifyMismatchError:
+                return error("Current password incorrect.")
+            hashed = await asyncio.to_thread(passwords.hash, new)
+    else:
+        try:
+            auth = await provider("token?grant_type=password", {
+                "email": request.state.email, "password": current
+            })
+            if str(auth["user"]["id"]) != str(owner):
+                return error("Sign in again.", 401)
+            await provider("user", {"password": new}, auth["access_token"])
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 429:
+                return error("Too many attempts. Try again later.", 429)
+            return error("Check your current password and choose a strong new password.")
+        except (httpx.HTTPError, KeyError):
+            return error("Account service unavailable. Try again later.", 503)
+    async with await database() as db:
+        if local:
+            result = await db.execute(
+                "UPDATE desk.usernames SET password_hash=%s WHERE owner=%s AND password_hash=%s",
+                (hashed, owner, local[0]),
+            )
+            if not result.rowcount:
+                return error("Password already changed. Sign in again.", 409)
+        await db.execute(
+            "DELETE FROM desk.sessions WHERE owner=%s AND token<>%s",
+            (owner, digest(request.cookies[COOKIE])),
+        )
+    return JSONResponse({"message": "Password changed. Other sessions signed out."})
+
+
+async def username_account(action, name, password):
+    if action not in ("login", "signup"):
+        return error("Username accounts have no email recovery.")
+    if not isinstance(name, str) or not re.fullmatch(
+        r"[A-Za-z0-9_]{3,32}", name.strip()
+    ):
+        return error("Use 3–32 letters A–Z, numbers or underscores for your username.")
+    name = name.strip().lower()
+    if not 12 <= len(password) <= 256:
+        return error("Use a password of 12–256 characters.")
+    # Enforce shared and per-name limits across workers before expensive hashing.
+    blocked = await throttle(action, name)
+    if blocked:
+        return blocked
+    async with await database() as db:
         row = await db.execute(
             "SELECT owner,password_hash FROM desk.usernames WHERE username=%s", (name,)
         )
@@ -310,7 +371,8 @@ async def index(request):
         "Save audio to your cloud account (8 MB per clip)",
     )
     marker = '<section id="tab-settings" class="tab-panel">'
-    return HTMLResponse(page.replace(marker, marker + downloads))
+    controls = (HERE / "password.html").read_text()
+    return HTMLResponse(page.replace(marker, marker + controls + downloads))
 
 
 async def access(request):
@@ -450,6 +512,8 @@ def guarded(endpoint):
                 )
         if path == "/api/access":
             return await access(request)
+        if path == "/api/change-password":
+            return await endpoint(request)
         if path == "/api/keepalive":
             return JSONResponse({"ok": True})
         write = (
@@ -537,6 +601,7 @@ class Guard:
 
 routes = [
     Route("/", index),
+    Route("/api/change-password", guarded(change_password), methods=["POST"]),
     Route("/downloads/{filename}", download),
     Route("/account/{action}", account, methods=["POST"]),
     Route("/ready", lambda request: Response("OK")),
